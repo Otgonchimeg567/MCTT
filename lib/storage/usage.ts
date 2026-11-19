@@ -21,13 +21,12 @@ async function sumTable(table: string): Promise<{ bytes: number; count: number }
 
 /** Admin-only overview of how much of the Storage quota the work files and HR documents use. */
 export async function getStorageUsage(): Promise<StorageUsage> {
-  const [work, hr] = await Promise.all([
-    sumTable("files"),
-    sumTable("employee_documents").catch(() => ({ bytes: 0, count: 0 })), // HR tables may not exist yet
-  ]);
+  const none = () => ({ bytes: 0, count: 0 }); // optional tables may not exist yet
+  const [work, hr, reports] = await Promise.all([sumTable("files"), sumTable("employee_documents").catch(none), sumTable("reports").catch(none)]);
   const parts = [
     { label: "Ажлын файл", ...work },
     { label: "Хувийн хэрэг", ...hr },
+    { label: "Тайлан", ...reports },
   ];
-  return { used: work.bytes + hr.bytes, quota: storageQuotaBytes(), files: work.count + hr.count, parts };
+  return { used: work.bytes + hr.bytes + reports.bytes, quota: storageQuotaBytes(), files: work.count + hr.count + reports.count, parts };
 }

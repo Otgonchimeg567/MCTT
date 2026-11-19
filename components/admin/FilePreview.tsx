@@ -12,10 +12,10 @@ function kindOf(name: string, mime: string | null): Kind {
 }
 
 /** File name link: PDFs and images open in a modal preview; anything else downloads as before. */
-export function FilePreview({ id, name, mime }: { id: string; name: string; mime: string | null }) {
+export function FilePreview({ id, name, mime, base = "/admin/files" }: { id: string; name: string; mime: string | null; base?: string }) {
   const [open, setOpen] = useState(false);
   const kind = kindOf(name, mime);
-  const download = `/admin/files/${id}/download`;
+  const download = `${base}/${id}/download`;
   const inline = `${download}?inline=1`;
 
   useEffect(() => {

@@ -74,7 +74,7 @@ const items: Item[] = [
   { href: "/admin/tasks", label: "Даалгавар", icon: "tasks" },
   { href: "/admin/files", label: "Файл / хавтас", icon: "files" },
   { href: "/admin/my-file", label: "Миний хувийн хэрэг", icon: "idcard", roles: ["manager", "employee"] },
-  { href: "/admin/reports", label: "Тайлан", icon: "reports" },
+  { href: "/admin/reports", label: "Тайлан", icon: "reports", roles: ["admin"] },
   { href: "/admin/requests", label: "Үнийн хүсэлт", icon: "inbox", roles: ["admin"] },
   { href: "/admin/settings", label: "Тохиргоо", icon: "settings" },
 ];
