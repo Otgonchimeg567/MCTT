@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { finishDocUpload, prepareDocUpload } from "@/app/admin/(app)/employees/hr-actions";
 import { docCategories, docCategoryHints, docCategoryLabels, type DocCategory } from "@/lib/hr/labels";
+import { ACCEPT_ATTR, LARGE_PDF_BYTES, compressImage, extOf, uploadProblem } from "@/lib/storage/limits";
 import { AField, AInput, ASelect, btn } from "./ui";
 
-const MAX = 50 * 1024 * 1024;
+const fmtMB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 /** PUT the file to the signed Storage URL with progress (same flow as the work-files UploadForm). */
 function send(url: string, file: File, onProgress: (pct: number) => void): Promise<boolean> {
@@ -36,9 +37,11 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) return setMessage({ ok: false, text: "Файлаа сонгоно уу." });
-    if (file.size > MAX) return setMessage({ ok: false, text: "Файлын хэмжээ 50 MB-аас ихгүй байна." });
+    const picked = fd.get("file");
+    if (!(picked instanceof File) || picked.size === 0) return setMessage({ ok: false, text: "Файлаа сонгоно уу." });
+    const file = await compressImage(picked); // phone photos of documents: 4–8 MB → ~0.5 MB
+    const problem = uploadProblem(file.name, file.size);
+    if (problem) return setMessage({ ok: false, text: problem });
     const s = (k: string) => String(fd.get(k) ?? "").trim() || null;
 
     setBusy(true);
@@ -64,7 +67,11 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
       if (!uploaded) return setMessage({ ok: false, text: "Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу." });
 
       formRef.current?.reset();
-      setMessage({ ok: true, text: `"${file.name}" — ${docCategoryLabels[category]} хавтсанд нэмэгдлээ.` });
+      const tips = [
+        file !== picked ? `зургийг ${fmtMB(picked.size)} → ${fmtMB(file.size)} болгож шахлаа` : "",
+        extOf(file.name) === "pdf" && file.size > LARGE_PDF_BYTES ? "том PDF — дараа нь 200–300 dpi, хар-цагаанаар скан хийвэл 5–10 дахин бага зай эзэлнэ" : "",
+      ].filter(Boolean);
+      setMessage({ ok: true, text: `"${file.name}" — ${docCategoryLabels[category]} хавтсанд нэмэгдлээ.${tips.length ? ` (${tips.join("; ")})` : ""}` });
       router.refresh();
     } catch {
       setMessage({ ok: false, text: "Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу." });
@@ -98,10 +105,11 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
       <AField label="Хүчинтэй хугацаа" hint={hasExpiry ? "Дуусахаас 30 хоногийн өмнө анхааруулна" : "Заавал биш"}>
         <AInput name="valid_until" type="date" disabled={busy} />
       </AField>
-      <AField label="Файл" hint="PDF, зураг… дээд тал нь 50 MB" className="sm:col-span-2">
+      <AField label="Файл" hint="PDF, Word, зураг · 50 MB хүртэл · скан: 200–300 dpi, хар-цагаан" className="sm:col-span-2">
         <input
           type="file"
           name="file"
+          accept={ACCEPT_ATTR}
           required
           disabled={busy}
           className="w-full rounded-xl border border-dashed border-lavender-muted bg-cream/60 px-3 py-2 text-sm text-body file:mr-3 file:rounded-full file:border-0 file:bg-lilac file:px-3 file:py-1 file:text-xs file:font-semibold file:text-brand"

@@ -2,12 +2,26 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { finishUpload, prepareUpload } from "@/app/admin/(app)/files/actions";
+import { findDuplicates, finishUpload, prepareUpload, type Duplicate } from "@/app/admin/(app)/files/actions";
+import { ACCEPT_ATTR, LARGE_PDF_BYTES, compressImage, extOf, uploadProblem } from "@/lib/storage/limits";
 import { AField, AInput, ASelect, btn } from "./ui";
 
 type Option = { id: string; label: string };
+const PARALLEL = 2;
 
-const MAX = 50 * 1024 * 1024;
+type Status = "ready" | "duplicate" | "toobig" | "uploading" | "done" | "error";
+type Item = { key: string; file: File; status: Status; progress: number; dup?: Duplicate; error?: string; note?: string };
+
+const keyOf = (f: File) => `${f.name}::${f.size}`;
+
+function fmtSize(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+function fmtDay(iso: string) {
+  return iso.slice(0, 10).replaceAll("-", ".");
+}
 
 /** PUT the file to the signed Storage URL with progress (fetch has no upload progress). */
 function send(url: string, file: File, onProgress: (pct: number) => void): Promise<boolean> {
@@ -41,106 +55,233 @@ export function UploadForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [drag, setDrag] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) return setMessage({ ok: false, text: "Файлаа сонгоно уу." });
-    if (file.size > MAX) return setMessage({ ok: false, text: "Файлын хэмжээ 50 MB-аас ихгүй байна." });
+  const patch = (key: string, p: Partial<Item>) => setItems((list) => list.map((it) => (it.key === key ? { ...it, ...p } : it)));
 
-    setBusy(true);
-    setProgress(0);
+  async function addFiles(files: FileList | File[] | null) {
+    if (!files?.length || busy) return;
     setMessage(null);
-    try {
-      const prep = await prepareUpload({
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        folderId: String(fd.get("folder_id") || "") || null,
-        taskId: String(fd.get("task_id") || "") || null,
-        workLogId: String(fd.get("work_log_id") || "") || null,
-        project: String(fd.get("project") || "") || null,
-      });
-      if (!prep.ok) return setMessage({ ok: false, text: prep.message });
+    const existing = new Set(items.map((i) => i.key));
+    const fresh: Item[] = [];
+    for (const original of Array.from(files)) {
+      const key = keyOf(original);
+      if (existing.has(key) || original.size === 0) continue; // same file dropped twice
+      existing.add(key);
+      const file = await compressImage(original); // large photos shrink before the size check
+      const problem = uploadProblem(file.name, file.size);
+      if (problem) {
+        fresh.push({ key, file, status: "toobig", progress: 0, error: problem });
+        continue;
+      }
+      const note =
+        file !== original
+          ? `Зургийг шахлаа: ${fmtSize(original.size)} → ${fmtSize(file.size)}`
+          : extOf(file.name) === "pdf" && file.size > LARGE_PDF_BYTES
+            ? "Том PDF — скан нягтралыг 200–300 dpi, хар-цагаан болговол 5–10 дахин багасна."
+            : undefined;
+      fresh.push({ key, file, status: "ready", progress: 0, note });
+    }
+    if (!fresh.length) return;
+    setItems((list) => [...list.filter((i) => i.status !== "done"), ...fresh]);
 
-      const uploaded = await send(prep.signedUrl, file, setProgress);
-      await finishUpload(prep.id, uploaded);
-      if (!uploaded) return setMessage({ ok: false, text: "Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу." });
-
-      formRef.current?.reset();
-      setMessage({ ok: true, text: `"${file.name}" байршлаа.` });
-      router.refresh();
-    } catch {
-      setMessage({ ok: false, text: "Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу." });
-    } finally {
-      setBusy(false);
+    const dups = await findDuplicates(fresh.filter((i) => i.status === "ready").map((i) => ({ name: i.file.name, size: i.file.size }))).catch(() => []);
+    for (const d of dups) {
+      const key = `${d.name}::${d.size}`;
+      setItems((list) => list.map((it) => (it.key === key && it.status === "ready" && !it.dup ? { ...it, status: "duplicate", dup: d } : it)));
     }
   }
 
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const queue = items.filter((i) => i.status === "ready" || i.status === "error");
+    if (!queue.length) return setMessage({ ok: false, text: items.length ? "Байршуулах файл алга (давхардсан эсвэл хэт том)." : "Файлаа сонгоно уу эсвэл чирж оруулна уу." });
+
+    const fd = new FormData(e.currentTarget);
+    const meta = {
+      folderId: String(fd.get("folder_id") || "") || null,
+      taskId: String(fd.get("task_id") || "") || null,
+      workLogId: String(fd.get("work_log_id") || "") || null,
+      project: String(fd.get("project") || "") || null,
+    };
+
+    setBusy(true);
+    setMessage(null);
+    let done = 0;
+    const one = async (it: Item) => {
+      patch(it.key, { status: "uploading", progress: 0, error: undefined });
+      try {
+        const prep = await prepareUpload({ name: it.file.name, size: it.file.size, type: it.file.type, ...meta });
+        if (!prep.ok) return patch(it.key, { status: "error", error: prep.message });
+        const uploaded = await send(prep.signedUrl, it.file, (p) => patch(it.key, { progress: p }));
+        await finishUpload(prep.id, uploaded);
+        if (!uploaded) return patch(it.key, { status: "error", error: "Илгээхэд алдаа гарлаа" });
+        done++;
+        patch(it.key, { status: "done", progress: 100 });
+      } catch {
+        patch(it.key, { status: "error", error: "Алдаа гарлаа" });
+      }
+    };
+    const rest = [...queue];
+    await Promise.all(Array.from({ length: Math.min(PARALLEL, rest.length) }, async () => {
+      while (rest.length) await one(rest.shift()!);
+    }));
+
+    setBusy(false);
+    const failed = queue.length - done;
+    setMessage(failed ? { ok: false, text: `${done} файл байршлаа, ${failed} файлд алдаа гарлаа — «Байршуулах» дарж дахин оролдоно уу.` } : { ok: true, text: `${done} файл байршлаа.` });
+    if (done) router.refresh();
+  }
+
+  const pending = items.filter((i) => i.status === "ready" || i.status === "error").length;
+
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-      <AField label="Файл" hint="Дээд тал нь 50 MB" className="sm:col-span-2 xl:col-span-1">
+    <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3.5">
+      {/* Dropzone */}
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          addFiles(e.dataTransfer.files);
+        }}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition ${
+          drag ? "border-brand bg-lilac" : "border-lavender-muted bg-cream/60 hover:border-brand/60"
+        } ${busy ? "pointer-events-none opacity-60" : ""}`}
+      >
+        <svg viewBox="0 0 24 24" className="size-7 text-brand" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+          <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+        </svg>
+        <span className="text-sm font-semibold text-ink">Файлаа энд чирж оруулна уу</span>
+        <span className="text-xs text-muted">
+          эсвэл <span className="font-semibold text-brand underline">сонгох</span> · олон файл зэрэг · PDF, Word, Excel, зураг, ZIP · тус бүр 50 MB хүртэл
+        </span>
         <input
+          ref={inputRef}
           type="file"
-          name="file"
-          required
+          multiple
+          accept={ACCEPT_ATTR}
+          className="sr-only"
           disabled={busy}
-          className="w-full rounded-xl border border-dashed border-lavender-muted bg-cream/60 px-3 py-2 text-sm text-body file:mr-3 file:rounded-full file:border-0 file:bg-lilac file:px-3 file:py-1 file:text-xs file:font-semibold file:text-brand"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
         />
-      </AField>
-      <AField label="Хавтас">
-        <ASelect name="folder_id" defaultValue={defaultFolder ?? ""} disabled={busy}>
-          <option value="">Хавтасгүй</option>
-          {folders.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
+      </label>
+
+      {/* Queue */}
+      {items.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line-soft">
+          {items.map((it) => (
+            <li key={it.key} className="flex flex-col gap-1.5 px-3 py-2 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate font-medium text-ink" title={it.file.name}>
+                  {it.file.name}
+                </span>
+                <span className="shrink-0 text-xs text-muted">{fmtSize(it.file.size)}</span>
+                <StatusChip it={it} />
+                {!busy && it.status !== "uploading" && (
+                  <button type="button" aria-label="Хасах" onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="shrink-0 px-1 text-muted hover:text-red-600">
+                    ×
+                  </button>
+                )}
+              </div>
+              {it.status === "duplicate" && it.dup && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700">
+                  <span>
+                    Аль хэдийн байна · {fmtDay(it.dup.createdAt)} · {it.dup.folderName ?? "Хавтасгүй"}
+                  </span>
+                  <button type="button" onClick={() => patch(it.key, { status: "ready" })} className="font-semibold text-brand hover:underline">
+                    Ямар ч байсан оруулах
+                  </button>
+                </div>
+              )}
+              {it.status === "uploading" && (
+                <div className="h-1.5 overflow-hidden rounded-full bg-track" role="progressbar" aria-valuenow={it.progress} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-violet transition-[width]" style={{ width: `${it.progress}%` }} />
+                </div>
+              )}
+              {(it.status === "error" || it.status === "toobig") && it.error && <p className="text-xs text-red-600">{it.error}</p>}
+              {it.note && it.status !== "toobig" && <p className="text-xs text-muted">{it.note}</p>}
+            </li>
           ))}
-        </ASelect>
-      </AField>
-      <AField label="Төсөл">
-        <AInput name="project" maxLength={120} placeholder="Заавал биш" disabled={busy} />
-      </AField>
-      <AField label="Даалгавар">
-        <ASelect name="task_id" defaultValue={defaultTask ?? ""} disabled={busy}>
-          <option value="">Холбохгүй</option>
-          {tasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
-        </ASelect>
-      </AField>
-      <AField label="Ажлын бүртгэл">
-        <ASelect name="work_log_id" defaultValue="" disabled={busy}>
-          <option value="">Холбохгүй</option>
-          {logs.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </ASelect>
-      </AField>
-      <div className="flex flex-col justify-end gap-2">
-        <button type="submit" disabled={busy} aria-busy={busy} className={btn.primary}>
-          {busy ? `Байршуулж байна… ${progress}%` : "Байршуулах"}
-        </button>
+        </ul>
+      )}
+
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <AField label="Хавтас">
+          <ASelect name="folder_id" defaultValue={defaultFolder ?? ""} disabled={busy}>
+            <option value="">Хавтасгүй</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </ASelect>
+        </AField>
+        <AField label="Төсөл">
+          <AInput name="project" maxLength={120} placeholder="Заавал биш" disabled={busy} />
+        </AField>
+        <AField label="Даалгавар">
+          <ASelect name="task_id" defaultValue={defaultTask ?? ""} disabled={busy}>
+            <option value="">Холбохгүй</option>
+            {tasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </ASelect>
+        </AField>
+        <AField label="Ажлын бүртгэл">
+          <ASelect name="work_log_id" defaultValue="" disabled={busy}>
+            <option value="">Холбохгүй</option>
+            {logs.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </ASelect>
+        </AField>
       </div>
 
-      {busy && (
-        <div className="col-span-full h-2 overflow-hidden rounded-full bg-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-violet transition-[width]" style={{ width: `${progress}%` }} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={busy || pending === 0} aria-busy={busy} className={btn.primary}>
+          {busy ? "Байршуулж байна…" : pending ? `Байршуулах (${pending})` : "Байршуулах"}
+        </button>
+        {items.length > 0 && !busy && (
+          <button type="button" onClick={() => (setItems([]), setMessage(null))} className={btn.link}>
+            Жагсаалт цэвэрлэх
+          </button>
+        )}
+      </div>
+
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={`col-span-full rounded-xl px-3.5 py-2.5 text-sm font-medium ${message.ok ? "bg-mint text-leaf" : "bg-red-50 text-red-700"}`}>
+        <p role={message.ok ? "status" : "alert"} className={`rounded-xl px-3.5 py-2.5 text-sm font-medium ${message.ok ? "bg-mint text-leaf" : "bg-red-50 text-red-700"}`}>
           {message.text}
         </p>
       )}
     </form>
   );
+}
+
+function StatusChip({ it }: { it: Item }) {
+  const map: Record<Status, [string, string]> = {
+    ready: ["Бэлэн", "bg-track text-body"],
+    duplicate: ["Давхардсан", "bg-amber-100 text-amber-800"],
+    toobig: ["Боломжгүй", "bg-red-50 text-red-700"],
+    uploading: [`${it.progress}%`, "bg-lilac text-brand"],
+    done: ["✓ Байршсан", "bg-mint text-leaf"],
+    error: ["Алдаа", "bg-red-50 text-red-700"],
+  };
+  const [label, cls] = map[it.status];
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>;
 }

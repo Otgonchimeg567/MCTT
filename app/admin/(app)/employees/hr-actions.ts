@@ -10,6 +10,7 @@ import { dbError, fail, field, ok, optional, type ActionState } from "@/lib/work
 import { isISODate } from "@/lib/work/format";
 import { isRole } from "@/lib/work/labels";
 import { isDocCategory, isEmployeeStatus, isEmploymentType } from "@/lib/hr/labels";
+import { uploadProblem } from "@/lib/storage/limits";
 
 /**
  * Personal files (employees) and their documents. Every write runs as the signed-in admin, so RLS also enforces
@@ -17,7 +18,6 @@ import { isDocCategory, isEmployeeStatus, isEmploymentType } from "@/lib/hr/labe
  */
 
 const BUCKET = "hr-files";
-const MAX_BYTES = 50 * 1024 * 1024;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const date = (fd: FormData, name: string) => {
@@ -129,8 +129,8 @@ export async function prepareDocUpload(
   meta: DocUploadMeta,
 ): Promise<{ ok: false; message: string } | { ok: true; id: string; signedUrl: string }> {
   await requireMe(["admin"]);
-  if (!meta.name || !(meta.size > 0)) return { ok: false, message: "Файлаа сонгоно уу." };
-  if (meta.size > MAX_BYTES) return { ok: false, message: "Файлын хэмжээ 50 MB-аас ихгүй байна." };
+  const problem = uploadProblem(meta.name, meta.size);
+  if (problem) return { ok: false, message: problem };
   const title = meta.title.trim() || meta.name.replace(/\.[^.]+$/, "");
   const issued = meta.issuedOn && isISODate(meta.issuedOn) ? meta.issuedOn : null;
   const until = meta.validUntil && isISODate(meta.validUntil) ? meta.validUntil : null;

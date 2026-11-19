@@ -6,9 +6,9 @@ import { redirect } from "next/navigation";
 import { requireMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError, fail, field, ok, optional, type ActionState } from "@/lib/work/action";
+import { uploadProblem } from "@/lib/storage/limits";
 
 const BUCKET = "work-files";
-const MAX_BYTES = 50 * 1024 * 1024;
 
 /** Storage keys must be ASCII; the original (e.g. Cyrillic) name is kept in files.name. */
 function storageSafe(name: string) {
@@ -35,8 +35,8 @@ export type UploadMeta = {
  */
 export async function prepareUpload(meta: UploadMeta): Promise<{ ok: false; message: string } | { ok: true; id: string; signedUrl: string }> {
   const me = await requireMe();
-  if (!meta.name || !(meta.size > 0)) return { ok: false, message: "Файлаа сонгоно уу." };
-  if (meta.size > MAX_BYTES) return { ok: false, message: "Файлын хэмжээ 50 MB-аас ихгүй байна." };
+  const problem = uploadProblem(meta.name, meta.size);
+  if (problem) return { ok: false, message: problem };
 
   const path = `${me.id}/${randomUUID()}-${storageSafe(meta.name)}`;
   const supabase = await createClient();
@@ -103,6 +103,72 @@ export async function deleteFile(_: ActionState, fd: FormData): Promise<ActionSt
   if (error) return fail(dbError(error));
   revalidatePath("/admin/files");
   return ok("Файл устгагдлаа.");
+}
+
+export type Duplicate = { name: string; size: number; createdAt: string; folderName: string | null };
+
+/** Files the user can already see with the same name and size as ones about to be uploaded. */
+export async function findDuplicates(items: { name: string; size: number }[]): Promise<Duplicate[]> {
+  await requireMe();
+  const names = [...new Set(items.map((i) => i.name.slice(0, 255)))].slice(0, 100);
+  if (!names.length) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("files")
+    .select("name, size_bytes, created_at, folders(name)")
+    .in("name", names)
+    .order("created_at", { ascending: false })
+    .returns<{ name: string; size_bytes: number; created_at: string; folders: { name: string } | null }[]>();
+  return (data ?? [])
+    .filter((f) => items.some((i) => i.name === f.name && i.size === Number(f.size_bytes)))
+    .map((f) => ({ name: f.name, size: Number(f.size_bytes), createdAt: f.created_at, folderName: f.folders?.name ?? null }));
+}
+
+const cleanIds = (ids: string[]) => [...new Set(ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 200);
+
+export type BulkResult = { ok: boolean; message: string };
+
+/** RLS silently skips rows the user may not change; the count tells them how many actually moved. */
+export async function moveFiles(ids: string[], folderId: string | null): Promise<BulkResult> {
+  await requireMe();
+  const list = cleanIds(ids);
+  if (!list.length) return { ok: false, message: "Файл сонгоно уу." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("files").update({ folder_id: folderId || null }).in("id", list).select("id");
+  if (error) return { ok: false, message: dbError(error) };
+  revalidatePath("/admin/files");
+  const n = data?.length ?? 0;
+  return { ok: n > 0, message: n === list.length ? `${n} файл зөөгдлөө.` : `${list.length}-аас ${n} файл зөөгдлөө (бусдад нь эрх байхгүй).` };
+}
+
+export async function deleteFiles(ids: string[]): Promise<BulkResult> {
+  await requireMe();
+  const list = cleanIds(ids);
+  if (!list.length) return { ok: false, message: "Файл сонгоно уу." };
+  const supabase = await createClient();
+  const { data: rows } = await supabase.from("files").select("id, storage_path").in("id", list);
+  let n = 0;
+  for (const f of rows ?? []) {
+    const { data: removed, error: rmErr } = await supabase.storage.from(BUCKET).remove([f.storage_path]);
+    if (rmErr || !removed?.length) continue;
+    const { error } = await supabase.from("files").delete().eq("id", f.id);
+    if (!error) n++;
+  }
+  revalidatePath("/admin/files");
+  return { ok: n > 0, message: n === list.length ? `${n} файл устгагдлаа.` : `${list.length}-аас ${n} файл устгагдлаа (бусдад нь эрх байхгүй).` };
+}
+
+/** Short-lived signed links for a browser-side ZIP. */
+export async function getDownloadUrls(ids: string[]): Promise<{ name: string; url: string }[]> {
+  await requireMe();
+  const list = cleanIds(ids);
+  if (!list.length) return [];
+  const supabase = await createClient();
+  const { data: rows } = await supabase.from("files").select("name, storage_path").in("id", list);
+  if (!rows?.length) return [];
+  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(rows.map((r) => r.storage_path), 300);
+  const byPath = new Map((data ?? []).filter((d) => d.signedUrl && !d.error).map((d) => [d.path, d.signedUrl]));
+  return rows.flatMap((r) => (byPath.get(r.storage_path) ? [{ name: r.name as string, url: byPath.get(r.storage_path)! }] : []));
 }
 
 export async function createFolder(_: ActionState, fd: FormData): Promise<ActionState> {

@@ -8,7 +8,8 @@ import { employeeStatusLabels, employeeStatusTone, employmentTypeLabels, isEmplo
 import { AField, AInput, ASelect, Badge, Card, EmptyState, FilterBar, Notice, PageHeader, Table, Td, Th, btn } from "@/components/admin/ui";
 import { ActionForm, SubmitButton } from "@/components/admin/forms";
 import { HrEmployeeFields } from "@/components/admin/HrEmployeeFields";
-import { createHrEmployee } from "./hr-actions";
+import { ConfirmDelete } from "@/components/admin/ConfirmDelete";
+import { createHrEmployee, deleteHrEmployee } from "./hr-actions";
 
 type SP = Promise<{ q?: string; dept?: string; status?: string; login?: string; alert?: string }>;
 
@@ -109,11 +110,18 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
                   <Th />
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((e) => (
-                  <HrRow key={e.id} e={e} />
-                ))}
-              </tbody>
+              {groupByDepartment(rows).map((g) => (
+                <tbody key={g.key}>
+                  <tr>
+                    <td colSpan={6} className="border-y border-line bg-lilac/60 px-4 py-2 text-xs font-bold tracking-wide text-brand uppercase">
+                      {g.name} <span className="font-semibold text-muted">· {g.rows.length}</span>
+                    </td>
+                  </tr>
+                  {g.rows.map((e) => (
+                    <HrRow key={e.id} e={e} />
+                  ))}
+                </tbody>
+              ))}
             </Table>
           )}
         </Card>
@@ -125,6 +133,21 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
       </div>
     </>
   );
+}
+
+/** Department groups sorted by name (no department last); people inside sorted by name. */
+function groupByDepartment(rows: EmployeeListItem[]) {
+  const byName = (a: string, b: string) => a.localeCompare(b, "mn");
+  const groups = new Map<string, { key: string; name: string; rows: EmployeeListItem[] }>();
+  for (const e of rows) {
+    const key = e.departmentId ?? "";
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = { key: key || "none", name: e.departmentName ?? "Хэлтэсгүй", rows: [] }));
+    g.rows.push(e);
+  }
+  const list = [...groups.values()];
+  for (const g of list) g.rows.sort((a, b) => byName(a.fullName, b.fullName));
+  return list.sort((a, b) => (a.key === "none" ? 1 : b.key === "none" ? -1 : byName(a.name, b.name)));
 }
 
 function HrRow({ e }: { e: EmployeeListItem }) {
@@ -157,9 +180,21 @@ function HrRow({ e }: { e: EmployeeListItem }) {
         <Badge tone={employeeStatusTone[e.status]}>{employeeStatusLabels[e.status]}</Badge>
       </Td>
       <Td className="text-right whitespace-nowrap">
-        <Link href={`/admin/employees/${e.id}?tab=docs`} className={btn.link}>
-          Хавтас →
-        </Link>
+        <div className="flex items-center justify-end gap-3">
+          <Link href={`/admin/employees/${e.id}?tab=docs`} className={btn.link}>
+            Хавтас →
+          </Link>
+          <ConfirmDelete
+            action={deleteHrEmployee}
+            hidden={{ id: e.id }}
+            description={
+              <>
+                <span className="font-semibold text-ink">{e.fullName}</span>-ийн хувийн хэрэг
+                {e.docCount ? `, ${e.docCount} бичиг баримт` : ""} бүрмөсөн устна. Буцаах боломжгүй.
+              </>
+            }
+          />
+        </div>
       </Td>
     </tr>
   );

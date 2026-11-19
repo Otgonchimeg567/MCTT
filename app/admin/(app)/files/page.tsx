@@ -6,6 +6,10 @@ import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/work/format";
 import { AField, AInput, ASelect, Card, EmptyState, FilterBar, PageHeader, Table, Td, Th, btn } from "@/components/admin/ui";
 import { ActionForm, SubmitButton } from "@/components/admin/forms";
 import { UploadForm } from "@/components/admin/UploadForm";
+import { FilePreview } from "@/components/admin/FilePreview";
+import { FileBulkBar } from "@/components/admin/FileBulkBar";
+import { StorageMeter } from "@/components/admin/StorageMeter";
+import { getStorageUsage } from "@/lib/storage/usage";
 import { createFolder, deleteFile, deleteFolder, renameFolder, updateFile } from "./actions";
 
 type SP = Promise<{ q?: string; folder?: string; task?: string; owner?: string; edit?: string }>;
@@ -57,6 +61,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
     getTeam(me),
   ]);
   if (filesRes.error) throw filesRes.error;
+  const usage = me.role === "admin" ? await getStorageUsage().catch(() => null) : null;
   const files = filesRes.data;
   const folders = foldersRes.data ?? [];
   const tasks = tasksRes.data ?? [];
@@ -121,6 +126,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {usage && <StorageMeter usage={usage} />}
           <Card title="Файл байршуулах">
             <UploadForm
               folders={folders.map((f) => ({ id: f.id, label: f.name }))}
@@ -151,6 +157,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
               )}
             </FilterBar>
 
+            <FileBulkBar folders={folders.map((f) => ({ id: f.id, label: f.name }))} />
             <Card title={`${current ? current.name : sp.folder === "none" ? "Хавтасгүй" : "Бүх файл"} · ${files.length}`}>
               {files.length === 0 ? (
                 <EmptyState title="Файл алга" description="Дээрх формоор файл байршуулна уу." />
@@ -158,6 +165,9 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                 <Table minWidth={860}>
                   <thead>
                     <tr>
+                      <Th className="w-10">
+                        <input type="checkbox" data-bulk-all aria-label="Бүгдийг сонгох" className="size-4 accent-[#2e9bd9]" />
+                      </Th>
                       <Th>Нэр</Th>
                       <Th>Төрөл / хэмжээ</Th>
                       <Th>Оруулсан</Th>
@@ -167,7 +177,10 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                   </thead>
                   <tbody>
                     {files.map((f) => (
-                      <tr key={f.id}>
+                      <tr key={f.id} className="has-[input[data-bulk]:checked]:bg-lilac/60">
+                        <Td className="w-10">
+                          <input type="checkbox" data-bulk value={f.id} aria-label={`${f.name} сонгох`} className="size-4 accent-[#2e9bd9]" />
+                        </Td>
                         <Td>
                           {sp.edit === f.id && canManageFile(f) ? (
                             <ActionForm action={updateFile} className="flex min-w-[260px] flex-col gap-2">
@@ -191,9 +204,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                             </ActionForm>
                           ) : (
                             <>
-                              <a href={`/admin/files/${f.id}/download`} className="font-semibold text-ink hover:text-brand">
-                                {f.name}
-                              </a>
+                              <FilePreview id={f.id} name={f.name} mime={f.mime_type} />
                               <p className="text-xs text-muted">{f.folder_id ? folderName.get(f.folder_id) : "Хавтасгүй"}</p>
                             </>
                           )}
