@@ -1,4 +1,5 @@
-import { location } from "@/lib/content";
+import { location as locationMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 
@@ -6,7 +7,9 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
  * Map of Govisümber aimag (OpenStreetMap embed, no API key). The light OSM tiles are inverted and tinted with a CSS
  * filter so the map sits in the dark theme; a radial vignette fades its edges into the page.
  */
-export function LocationSection() {
+export async function LocationSection() {
+  const t = await getT();
+  const location = t.obj(locationMn);
   const [west, south, east, north] = location.map.bbox;
   const [lat, lon] = location.map.marker;
   const embed = `https://www.openstreetmap.org/export/embed.html?bbox=${west}%2C${south}%2C${east}%2C${north}&layer=mapnik&marker=${lat}%2C${lon}`;
@@ -20,7 +23,7 @@ export function LocationSection() {
         <div data-reveal className="grid gap-6 pt-10 lg:grid-cols-[1.6fr_1fr]">
           <div className="relative overflow-hidden rounded-[28px] border border-line bg-surface">
             <iframe
-              title="Говьсүмбэр аймгийн газрын зураг"
+              title={t("Говьсүмбэр аймгийн газрын зураг")}
               src={embed}
               loading="lazy"
               className="block h-[380px] w-full border-0 [filter:invert(0.92)_hue-rotate(180deg)_saturate(0.7)_brightness(0.95)_contrast(0.9)] sm:h-[460px]"
@@ -32,7 +35,7 @@ export function LocationSection() {
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2e9bd9] opacity-60 motion-reduce:animate-none" />
                 <span className="relative inline-flex size-2 rounded-full bg-[#2e9bd9]" />
               </span>
-              ЧОЙР · ҮЙЛДВЭР ~10 КМ
+              {t("ЧОЙР · ҮЙЛДВЭР ~10 КМ")}
             </div>
           </div>
 
@@ -51,7 +54,7 @@ export function LocationSection() {
               rel="noopener"
               className="mt-6 inline-flex w-fit items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-[#2e9bd9]/60 lg:mt-auto"
             >
-              Томоор үзэх <span aria-hidden>↗</span>
+              {t("Томоор үзэх")} <span aria-hidden>↗</span>
             </a>
           </div>
         </div>

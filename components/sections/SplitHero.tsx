@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { bomt, hero } from "@/lib/content";
+import { bomt as bomtMn, hero as heroMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { HeroFx } from "@/components/motion/HeroFx";
 import { Magnetic } from "@/components/motion/Magnetic";
 
@@ -10,7 +11,10 @@ import { Magnetic } from "@/components/motion/Magnetic";
  * 3. the fluorite crystal — tilts toward the pointer, floats, spins when clicked; chips orbit around it;
  * 4. БОМТ card, then a scrolling ticker of key figures along the bottom edge.
  */
-export function SplitHero() {
+export async function SplitHero() {
+  const t = await getT();
+  const hero = t.obj(heroMn);
+  const bomt = t.obj(bomtMn);
   const [radius, angleStep] = ["var(--orbit-r)", 360 / hero.orbit.length];
   const ticker = [...hero.ticker, ...hero.ticker]; // doubled so the -50% marquee loops seamlessly
 
@@ -74,10 +78,10 @@ export function SplitHero() {
         <div className="[perspective:1000px]">
           <div className="hero-tilt [transform-style:preserve-3d]">
             <div className="animate-[contact-float_6s_ease-in-out_infinite] motion-reduce:animate-none">
-              <div data-crystal className="pointer-events-auto cursor-pointer [transform-style:preserve-3d]" title="Дарж эргүүлээрэй">
+              <div data-crystal className="pointer-events-auto cursor-pointer [transform-style:preserve-3d]" title={t("Дарж эргүүлээрэй")}>
                 <Image
                   src="/images/crystal.svg"
-                  alt="Жоншны талст"
+                  alt={t("Жоншны талст")}
                   width={300}
                   height={360}
                   priority
@@ -121,7 +125,7 @@ export function SplitHero() {
               </Magnetic>
               <Magnetic strength={0.12} reach={24} className="flex flex-col">
                 <span className="font-display text-[17px] leading-tight font-extrabold sm:text-[19px]">
-                  БОМТ {latest.year}{" "}
+                  {t("БОМТ")} {latest.year}{" "}
                   <span className="font-sans text-[14px] font-medium text-white/55 transition group-hover/bomt:text-white">
                     {latest.kind.toLowerCase()}
                   </span>

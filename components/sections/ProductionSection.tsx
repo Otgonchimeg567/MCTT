@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { production } from "@/lib/content";
+import { production as productionMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Chip } from "@/components/ui/Chip";
@@ -11,8 +12,11 @@ import { InfoRows } from "@/components/cards/preview/InfoRows";
 import { RouteStrip } from "@/components/cards/preview/RouteStrip";
 
 /** Title with `titleAccent` drawn in the brand gradient. */
-function AccentTitle() {
-  const [before, after] = production.title.split(production.titleAccent);
+type Production = typeof productionMn;
+
+function AccentTitle({ production }: { production: Production }) {
+  const [before, after = ""] = production.title.split(production.titleAccent);
+  if (!production.title.includes(production.titleAccent)) return <>{production.title}</>;
   return (
     <>
       {before}
@@ -23,7 +27,7 @@ function AccentTitle() {
 }
 
 /** Large visual on the left: plant photo (stock placeholder until the company's own photo is in). */
-function ProductionVisual() {
+function ProductionVisual({ production }: { production: Production }) {
   return (
     <div className="group/visual relative isolate h-full min-h-[440px] overflow-hidden rounded-[32px] bg-navy shadow-[0_32px_64px_-28px_rgba(22,22,58,0.55)] lg:min-h-[560px]">
       {/* Pexels (free licence), crushing plant with conveyors. Replace public/images/production-plant.jpg with an own photo. */}
@@ -76,42 +80,44 @@ function ProductionVisual() {
   );
 }
 
-export function ProductionSection() {
+export async function ProductionSection() {
+  const t = await getT();
+  const production = t.obj(productionMn);
   return (
     <section id="production" className="scroll-mt-6 py-16 sm:py-24">
       <Container>
         {/* Header spans both columns so it reads as the title of the visual and the carousel alike (proximity),
             and starts on the same left edge as every other section (similarity). */}
-        <SectionHeader index={2} tag={production.tag} title={<AccentTitle />} description={production.description} />
+        <SectionHeader index={2} tag={production.tag} title={<AccentTitle production={production} />} description={production.description} />
 
         {/* Position: both columns stretch to one height, so the carousel no longer floats mid-way beside the visual. */}
         <div data-reveal-stagger className="grid items-stretch gap-10 pt-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-          <ProductionVisual />
+          <ProductionVisual production={production} />
 
           <div className="flex min-w-0 flex-col">
             <div className="flex flex-1 flex-col">
               <FeatureCarousel
-                label="Үйлдвэрлэлийн онцлог"
+                label={t("Үйлдвэрлэлийн онцлог")}
                 interval={1000}
                 slides={[
                   {
-                    title: "Флотацийн технологи",
-                    description: "Хоёр шатны бутлалт, нунтаглалт, 6 шатны цэвэрлэгээний флотаци.",
-                    action: { label: "Дэлгэрэнгүй", href: "#request" },
+                    title: t("Флотацийн технологи"),
+                    description: t("Хоёр шатны бутлалт, нунтаглалт, 6 шатны цэвэрлэгээний флотаци."),
+                    action: { label: t("Дэлгэрэнгүй"), href: "#request" },
                     preview: (
-                      <PreviewPanel label="ТЕХНОЛОГИЙН ДАМЖЛАГА" size="lg" bgTone="sand">
-                        <StepList steps={production.steps} highlight={production.stepsHighlight} highlightLabel="ГОЛ ШАТ" size="lg" />
+                      <PreviewPanel label={t("ТЕХНОЛОГИЙН ДАМЖЛАГА")} size="lg" bgTone="sand">
+                        <StepList steps={production.steps} highlight={production.stepsHighlight} highlightLabel={t("ГОЛ ШАТ")} size="lg" />
                       </PreviewPanel>
                     ),
                   },
                   {
-                    title: "Хүчин чадал",
-                    description: "Жилд 90,000 тн хүдэр боловсруулж, 2025 онд 15,452 тн баяжмал үйлдвэрлэсэн.",
-                    action: { label: "Дэлгэрэнгүй", href: "#request" },
+                    title: t("Хүчин чадал"),
+                    description: t("Жилд 90,000 тн хүдэр боловсруулж, 2025 онд 15,452 тн баяжмал үйлдвэрлэсэн."),
+                    action: { label: t("Дэлгэрэнгүй"), href: "#request" },
                     // One panel, like the other slides: figure and its conditions share a region (common region, prägnanz).
                     preview: (
-                      <PreviewPanel label="ХОНОГИЙН ХҮЧИН ЧАДАЛ" size="lg" bgTone="lavender">
-                        <StatProgress value="375" unit="тн хүдэр" percent={82} animateIn size="lg" />
+                      <PreviewPanel label={t("ХОНОГИЙН ХҮЧИН ЧАДАЛ")} size="lg" bgTone="lavender">
+                        <StatProgress value="375" unit={t("тн хүдэр")} percent={82} animateIn size="lg" />
                         <div className="pt-4">
                           <InfoRows rows={production.capacityRows} size="lg" />
                         </div>
@@ -119,15 +125,15 @@ export function ProductionSection() {
                     ),
                   },
                   {
-                    title: "Байршил ба тээвэр",
-                    description: "Чойр өртөөнд ойр тул баяжмалыг төмөр замаар тээвэрлэхэд тохиромжтой.",
-                    action: { label: "Газрын зураг", href: production.mapHref },
+                    title: t("Байршил ба тээвэр"),
+                    description: t("Чойр өртөөнд ойр тул баяжмалыг төмөр замаар тээвэрлэхэд тохиромжтой."),
+                    action: { label: t("Газрын зураг"), href: production.mapHref },
                     // Route strip carries the two distances (and stresses the 10 km rail leg); the panel keeps
                     // only the rows the strip doesn't show, so nothing is said twice.
                     preview: (
                       <>
                         <RouteStrip {...production.route} />
-                        <PreviewPanel label="БАЙРШИЛ" size="lg" bgTone="lilac">
+                        <PreviewPanel label={t("БАЙРШИЛ")} size="lg" bgTone="lilac">
                           <InfoRows rows={production.locationRows.filter((r) => !("onRoute" in r))} size="lg" />
                           <div className="flex gap-2 pt-3">
                             {production.locationChips.map((chip) => (

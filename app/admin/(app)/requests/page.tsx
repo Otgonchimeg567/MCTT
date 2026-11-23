@@ -3,23 +3,28 @@ import { listQuoteRequests } from "@/lib/server/requests";
 import { getProducts } from "@/lib/server/products";
 import { requireMe } from "@/lib/auth";
 import { PageHeader } from "@/components/admin/ui";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Үнийн хүсэлт — MCTT", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Үнийн хүсэлт — MCTT"), robots: { index: false } };
+}
 
 const fmt = new Intl.DateTimeFormat("mn-MN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ulaanbaatar" });
 
 /** Website quote requests. Read with the secret key, so the admin check here is what protects them. */
 export default async function AdminRequestsPage() {
   await requireMe(["admin"]);
+  const t = await getT();
   const [requests, products] = await Promise.all([listQuoteRequests(), getProducts()]);
   const productNames = new Map(products.map((p) => [p.id, p.grade]));
 
   return (
     <>
-      <PageHeader title="Үнийн хүсэлт" description={`Вэб сайтаас ирсэн нийт ${requests.length} хүсэлт`} />
+      <PageHeader title="Үнийн хүсэлт" description={t("Вэб сайтаас ирсэн нийт {n} хүсэлт", { n: requests.length })} />
 
       {requests.length === 0 ? (
-        <p className="mt-8 rounded-[20px] border border-line bg-white p-8 text-center text-muted">Одоогоор хүсэлт ирээгүй байна.</p>
+        <p className="mt-8 rounded-[20px] border border-line bg-white p-8 text-center text-muted">{t("Одоогоор хүсэлт ирээгүй байна.")}</p>
       ) : (
         <div className="mt-8 overflow-x-auto rounded-[20px] border border-line bg-white">
           <table className="w-full min-w-[900px] text-left text-sm">
@@ -27,7 +32,7 @@ export default async function AdminRequestsPage() {
               <tr>
                 {["#", "Огноо", "Төрөл", "Бүтээгдэхүүн", "Байгууллага", "Холбогдох хүн", "Утас / имэйл", "Хэмжээ", "Мессеж"].map((h) => (
                   <th key={h} className="px-4 py-3 font-semibold">
-                    {h}
+                    {t(h)}
                   </th>
                 ))}
               </tr>
@@ -43,7 +48,7 @@ export default async function AdminRequestsPage() {
                         r.requestType === "buy" ? "bg-lilac text-brand" : "bg-mint text-leaf"
                       }`}
                     >
-                      {r.requestType === "buy" ? "Худалдан авах" : "Хүдэр нийлүүлэх"}
+                      {r.requestType === "buy" ? t("Худалдан авах") : t("Хүдэр нийлүүлэх")}
                     </span>
                   </td>
                   <td className="px-4 py-3">{r.productId ? productNames.get(r.productId) ?? r.productId : "—"}</td>
@@ -59,7 +64,7 @@ export default async function AdminRequestsPage() {
                       </a>
                     )}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">{r.quantityTons != null ? `${r.quantityTons} тн` : "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{r.quantityTons != null ? `${r.quantityTons} ${t("тн")}` : "—"}</td>
                   <td className="max-w-[280px] px-4 py-3 whitespace-pre-wrap text-muted">{r.message ?? "—"}</td>
                 </tr>
               ))}

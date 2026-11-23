@@ -10,6 +10,8 @@ import { ConfirmDelete } from "@/components/admin/ConfirmDelete";
 import { FilePreview } from "@/components/admin/FilePreview";
 import { ReportPeriodFields, ReportUploadForm } from "@/components/admin/ReportUploadForm";
 import { createReportType, deleteReport, deleteReportType, renameReportType, toggleReportType, updateReport } from "./actions";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/core";
 
 type SP = Promise<{ q?: string; type?: string; year?: string; kind?: string; edit?: string }>;
 
@@ -30,19 +32,19 @@ type Report = {
 
 const KIND_ORDER: Record<PeriodKind, number> = { month: 0, quarter: 1, year: 2 };
 
-function typeLabel(mime: string | null, name: string) {
+function typeLabel(mime: string | null, name: string, fallback: string) {
   const ext = name.includes(".") ? name.split(".").pop()!.toUpperCase() : "";
   if (ext && ext.length <= 5) return ext;
-  return mime?.split("/")[1]?.toUpperCase().slice(0, 5) ?? "ФАЙЛ";
+  return mime?.split("/")[1]?.toUpperCase().slice(0, 5) ?? fallback;
 }
 
 /** Groups by period (newest first; for the same start date: month, quarter, then year). */
-function groupByPeriod(rows: Report[]) {
+function groupByPeriod(rows: Report[], t: T) {
   const groups = new Map<string, { key: string; label: string; rows: Report[] }>();
   for (const r of rows) {
     const key = `${r.period_start}:${r.period_kind}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { key, label: periodLabel(r.period_kind, r.period_start), rows: [] }));
+    if (!g) groups.set(key, (g = { key, label: periodLabel(r.period_kind, r.period_start, t), rows: [] }));
     g.rows.push(r);
   }
   return [...groups.values()].sort((a, b) => {
@@ -54,6 +56,7 @@ function groupByPeriod(rows: Report[]) {
 
 export default async function ReportsPage({ searchParams }: { searchParams: SP }) {
   await requireMe(["admin"]);
+  const t = await getT();
   const sp = await searchParams;
   const supabase = await createClient();
 
@@ -65,14 +68,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
       <>
         <PageHeader title="Тайлан" />
         <Notice tone="amber">
-          Тайлангийн хүснэгтүүд өгөгдлийн санд хараахан үүсээгүй байна. Supabase Dashboard → SQL Editor дээр
-          <code className="mx-1 font-mono">supabase/migrations/20261119120000_reports.sql</code>-г ажиллуулна уу.
+          {t("Тайлангийн хүснэгтүүд өгөгдлийн санд хараахан үүсээгүй байна. Supabase Dashboard → SQL Editor дээр")}
+          <code className="mx-1 font-mono">supabase/migrations/20261119120000_reports.sql</code>
+          {t("-г ажиллуулна уу.")}
         </Notice>
       </>
     );
   }
   const types = typesRes.data;
-  const typeName = new Map(types.map((t) => [t.id, t.name]));
+  const typeName = new Map(types.map((x) => [x.id, x.name]));
 
   const year = sp.year && /^\d{4}$/.test(sp.year) ? sp.year : "";
   const kind = sp.kind && isPeriodKind(sp.kind) ? sp.kind : "";
@@ -107,33 +111,32 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
 
   return (
     <>
-      <PageHeader title="Тайлан" description={`Нийт ${all.length} тайлан · ${types.filter((t) => t.is_active).length} төрөл`} />
+      <PageHeader title="Тайлан" description={t("Нийт {n} тайлан · {k} төрөл", { n: all.length, k: types.filter((x) => x.is_active).length })} />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card title="Тайлан оруулах">
-            <ReportUploadForm types={types.filter((t) => t.is_active)} defaultTypeId={sp.type} />
+            <ReportUploadForm types={types.filter((x) => x.is_active)} defaultTypeId={sp.type} />
           </Card>
 
           <div>
             <FilterBar resetHref="/admin/reports">
               <AField label="Хайх">
-                <AInput name="q" defaultValue={sp.q} placeholder="Гарчиг, файлын нэр…" />
+                <AInput name="q" defaultValue={sp.q} placeholder={t("Гарчиг, файлын нэр…")} />
               </AField>
               <AField label="Төрөл">
                 <ASelect name="type" defaultValue={sp.type ?? ""}>
-                  <option value="">Бүгд</option>
-                  {types.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                      {t.is_active ? "" : " (идэвхгүй)"}
+                  <option value="">{t("Бүгд")}</option>
+                  {types.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {`${t(x.name)}${x.is_active ? "" : ` (${t("идэвхгүй")})`}`}
                     </option>
                   ))}
                 </ASelect>
               </AField>
               <AField label="Он">
                 <ASelect name="year" defaultValue={year}>
-                  <option value="">Бүгд</option>
+                  <option value="">{t("Бүгд")}</option>
                   {years.map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -143,17 +146,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
               </AField>
               <AField label="Хугацааны төрөл">
                 <ASelect name="kind" defaultValue={kind}>
-                  <option value="">Бүгд</option>
+                  <option value="">{t("Бүгд")}</option>
                   {periodKinds.map((k) => (
                     <option key={k} value={k}>
-                      {periodKindLabels[k]}
+                      {t(periodKindLabels[k])}
                     </option>
                   ))}
                 </ASelect>
               </AField>
             </FilterBar>
 
-            <Card title={`Тайлангууд (${reports.length})`}>
+            <Card title={t("Тайлангууд ({n})", { n: reports.length })}>
               {reports.length === 0 ? (
                 <EmptyState
                   title="Тайлан олдсонгүй"
@@ -170,7 +173,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
                       <Th />
                     </tr>
                   </thead>
-                  {groupByPeriod(reports).map((g) => (
+                  {groupByPeriod(reports, t).map((g) => (
                     <tbody key={g.key}>
                       <tr>
                         <td colSpan={5} className="border-y border-line bg-lilac/60 px-4 py-2 text-xs font-bold tracking-wide text-brand uppercase">
@@ -181,7 +184,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
                         sp.edit === r.id ? (
                           <tr key={r.id}>
                             <td colSpan={5} className="px-4 py-4">
-                              <EditReportForm report={r} types={types} back={listHref} />
+                              <EditReportForm report={r} types={types} back={listHref} t={t} />
                             </td>
                           </tr>
                         ) : (
@@ -194,7 +197,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
                               <Badge tone="brand">{typeName.get(r.type_id) ?? "—"}</Badge>
                             </Td>
                             <Td className="whitespace-nowrap">
-                              <span className="rounded bg-track px-1.5 py-0.5 text-[11px] font-bold text-body">{typeLabel(r.mime_type, r.name)}</span>
+                              <span className="rounded bg-track px-1.5 py-0.5 text-[11px] font-bold text-body">{typeLabel(r.mime_type, r.name, t("ФАЙЛ"))}</span>
                               <span className="ml-2 text-muted">{fmtBytes(Number(r.size_bytes))}</span>
                             </Td>
                             <Td className="whitespace-nowrap">
@@ -204,18 +207,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
                             <Td className="text-right whitespace-nowrap">
                               <span className="inline-flex items-center gap-3">
                                 <a href={`/admin/reports/${r.id}/download`} className={btn.link}>
-                                  Татах
+                                  {t("Татах")}
                                 </a>
                                 <Link href={editHref(r.id)} className={btn.link}>
-                                  Засах
+                                  {t("Засах")}
                                 </Link>
                                 <ConfirmDelete
                                   action={deleteReport}
                                   hidden={{ id: r.id }}
                                   description={
                                     <>
-                                      <span className="font-semibold text-ink">{r.title}</span> ({g.label}) тайлан файлтайгаа хамт бүрмөсөн устна. Буцаах
-                                      боломжгүй.
+                                      <span className="font-semibold text-ink">{r.title}</span> ({g.label}){" "}
+                                      {t("тайлан файлтайгаа хамт бүрмөсөн устна. Буцаах боломжгүй.")}
                                     </>
                                   }
                                 />
@@ -235,44 +238,44 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
         <aside className="flex flex-col gap-6">
           <Card title="Тайлангийн төрлүүд">
             <ActionForm action={createReportType} resetOnSuccess className="flex gap-2">
-              <AInput name="name" required maxLength={120} placeholder="Шинэ төрөл (ж: Санхүү)" aria-label="Шинэ төрлийн нэр" />
+              <AInput name="name" required maxLength={120} placeholder={t("Шинэ төрөл (ж: Санхүү)")} aria-label={t("Шинэ төрлийн нэр")} />
               <SubmitButton variant="outline">Нэмэх</SubmitButton>
             </ActionForm>
             {types.length === 0 ? (
-              <p className="pt-4 text-sm text-muted">Төрөл алга. Жишээ нь «Үйлдвэрлэл», «Санхүү», «ХАБЭА», «БОМТ».</p>
+              <p className="pt-4 text-sm text-muted">{t("Төрөл алга. Жишээ нь «Үйлдвэрлэл», «Санхүү», «ХАБЭА», «БОМТ».")}</p>
             ) : (
               <ul className="mt-4 flex flex-col divide-y divide-line-soft border-t border-line-soft">
-                {types.map((t) => {
-                  const n = countByType.get(t.id) ?? 0;
+                {types.map((x) => {
+                  const n = countByType.get(x.id) ?? 0;
                   return (
-                    <li key={t.id} className={`flex flex-col gap-2 py-3 ${t.is_active ? "" : "opacity-60"}`}>
+                    <li key={x.id} className={`flex flex-col gap-2 py-3 ${x.is_active ? "" : "opacity-60"}`}>
                       <ActionForm action={renameReportType} className="flex gap-2">
-                        <input type="hidden" name="id" value={t.id} />
-                        <AInput name="name" required maxLength={120} defaultValue={t.name} aria-label="Төрлийн нэр" />
+                        <input type="hidden" name="id" value={x.id} />
+                        <AInput name="name" required maxLength={120} defaultValue={x.name} aria-label={t("Төрлийн нэр")} />
                         <SubmitButton variant="outline" pendingText="…">
                           Хадгалах
                         </SubmitButton>
                       </ActionForm>
                       <div className="flex items-center gap-3 text-xs">
-                        <Link href={`/admin/reports?type=${t.id}`} className="text-muted hover:text-brand">
-                          {n} тайлан
+                        <Link href={`/admin/reports?type=${x.id}`} className="text-muted hover:text-brand">
+                          {t("{n} тайлан", { n })}
                         </Link>
-                        {!t.is_active && <Badge>Идэвхгүй</Badge>}
+                        {!x.is_active && <Badge>Идэвхгүй</Badge>}
                         <span className="ml-auto flex items-center gap-2">
                           <ActionForm action={toggleReportType}>
-                            <input type="hidden" name="id" value={t.id} />
-                            <input type="hidden" name="active" value={t.is_active ? "0" : "1"} />
+                            <input type="hidden" name="id" value={x.id} />
+                            <input type="hidden" name="active" value={x.is_active ? "0" : "1"} />
                             <button type="submit" className="font-semibold text-brand hover:underline">
-                              {t.is_active ? "Идэвхгүй болгох" : "Идэвхжүүлэх"}
+                              {x.is_active ? t("Идэвхгүй болгох") : t("Идэвхжүүлэх")}
                             </button>
                           </ActionForm>
                           {n === 0 && (
                             <ConfirmDelete
                               action={deleteReportType}
-                              hidden={{ id: t.id }}
+                              hidden={{ id: x.id }}
                               description={
                                 <>
-                                  <span className="font-semibold text-ink">«{t.name}»</span> төрөл устна.
+                                  <span className="font-semibold text-ink">«{x.name}»</span> {t("төрөл устна.")}
                                 </>
                               }
                             />
@@ -291,7 +294,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
   );
 }
 
-function EditReportForm({ report: r, types, back }: { report: Report; types: ReportType[]; back: string }) {
+function EditReportForm({ report: r, types, back, t }: { report: Report; types: ReportType[]; back: string; t: T }) {
   return (
     <ActionForm action={updateReport} className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
       <input type="hidden" name="id" value={r.id} />
@@ -302,10 +305,10 @@ function EditReportForm({ report: r, types, back }: { report: Report; types: Rep
       <AField label="Тайлангийн төрөл">
         <ASelect name="type_id" defaultValue={r.type_id}>
           {types
-            .filter((t) => t.is_active || t.id === r.type_id)
-            .map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            .filter((x) => x.is_active || x.id === r.type_id)
+            .map((x) => (
+              <option key={x.id} value={x.id}>
+                {t(x.name)}
               </option>
             ))}
         </ASelect>
@@ -314,11 +317,13 @@ function EditReportForm({ report: r, types, back }: { report: Report; types: Rep
       <AField label="Тэмдэглэл" className="sm:col-span-2 xl:col-span-4">
         <ATextarea name="note" maxLength={1000} rows={2} defaultValue={r.note ?? ""} />
       </AField>
-      <p className="text-xs text-muted sm:col-span-2 xl:col-span-4">Файл: {r.name}</p>
+      <p className="text-xs text-muted sm:col-span-2 xl:col-span-4">
+        {t("Файл")}: {r.name}
+      </p>
       <span className="flex gap-2 sm:col-span-2 xl:col-span-4">
         <SubmitButton>Хадгалах</SubmitButton>
         <Link href={back} className={btn.outline}>
-          Болих
+          {t("Болих")}
         </Link>
       </span>
     </ActionForm>

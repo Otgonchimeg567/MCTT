@@ -1,23 +1,26 @@
 import type { Metadata } from "next";
-import { bomt } from "@/lib/content";
+import { bomt as bomtMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader, SectionIndex } from "@/components/ui/SectionHeader";
 
-export const metadata: Metadata = {
-  title: "БОМТ тайлан — Эм Си Ти Ти ХХК",
-  description: bomt.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("БОМТ тайлан — Эм Си Ти Ти ХХК"), description: t(bomtMn.description) };
+}
 
-export default function BomtPage() {
+export default async function BomtPage() {
+  const t = await getT();
+  const bomt = t.obj(bomtMn);
   return (
     <div className="theme-dark flex min-h-screen flex-col">
       <Navbar />
       <main className="flex-1 py-12 sm:py-20">
         <Container>
           <a href="/" className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-muted transition hover:text-ink">
-            <span aria-hidden>←</span> Нүүр хуудас
+            <span aria-hidden>←</span> {t("Нүүр хуудас")}
           </a>
           <SectionHeader tag={bomt.tag} tagTone="green" title={bomt.title} description={bomt.description} />
 
@@ -37,7 +40,7 @@ export default function BomtPage() {
                   <p className="pt-2 text-[15px] leading-6 text-muted">{r.summary}</p>
                   <div className="mt-auto pt-8">
                     <span className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold transition group-hover/report:shadow-[0_0_28px_-4px_rgba(46,155,217,0.55)]">
-                      Дэлгэрэнгүй <span aria-hidden className="transition group-hover/report:translate-x-1">→</span>
+                      {t("Дэлгэрэнгүй")} <span aria-hidden className="transition group-hover/report:translate-x-1">→</span>
                     </span>
                   </div>
                 </a>

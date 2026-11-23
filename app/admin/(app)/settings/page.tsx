@@ -4,9 +4,11 @@ import { roleLabels } from "@/lib/work/labels";
 import { AField, AInput, Card, EmptyState, PageHeader } from "@/components/admin/ui";
 import { ActionForm, PasswordInput, SubmitButton } from "@/components/admin/forms";
 import { changeMyPassword, createDepartment, deleteDepartment, renameDepartment, updateMyProfile } from "./actions";
+import { getT } from "@/lib/i18n/server";
 
 export default async function SettingsPage() {
   const me = await requireMe();
+  const t = await getT();
   const [person, departments] = await Promise.all([getPerson(me.id), me.role === "admin" ? getDepartments() : Promise.resolve([])]);
 
   return (
@@ -26,7 +28,7 @@ export default async function SettingsPage() {
               <AInput value={me.email} disabled readOnly />
             </AField>
             <AField label="Эрх · хэлтэс" hint="Эрх, хэлтэс, албан тушаалыг зөвхөн админ өөрчилнө.">
-              <AInput value={`${roleLabels[me.role]} · ${me.departmentName ?? "Хэлтэсгүй"}${me.position ? ` · ${me.position}` : ""}`} disabled readOnly />
+              <AInput value={`${t(roleLabels[me.role])} · ${me.departmentName ?? t("Хэлтэсгүй")}${me.position ? ` · ${me.position}` : ""}`} disabled readOnly />
             </AField>
             <div className="col-span-full">
               <SubmitButton>Хадгалах</SubmitButton>
@@ -51,7 +53,7 @@ export default async function SettingsPage() {
         {me.role === "admin" && (
           <Card title="Хэлтсүүд" className="xl:col-span-2">
             <ActionForm action={createDepartment} resetOnSuccess className="flex flex-col gap-2 pb-5 sm:flex-row">
-              <AInput name="name" required maxLength={120} placeholder="Шинэ хэлтсийн нэр" aria-label="Шинэ хэлтсийн нэр" className="sm:max-w-[360px]" />
+              <AInput name="name" required maxLength={120} placeholder={t("Шинэ хэлтсийн нэр")} aria-label={t("Шинэ хэлтсийн нэр")} className="sm:max-w-[360px]" />
               <SubmitButton>+ Нэмэх</SubmitButton>
             </ActionForm>
             {departments.length === 0 ? (
@@ -62,10 +64,10 @@ export default async function SettingsPage() {
                   <li key={d.id} className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-start">
                     <ActionForm action={renameDepartment} className="flex flex-1 gap-2">
                       <input type="hidden" name="id" value={d.id} />
-                      <AInput name="name" required maxLength={120} defaultValue={d.name} aria-label="Хэлтсийн нэр" />
+                      <AInput name="name" required maxLength={120} defaultValue={d.name} aria-label={t("Хэлтсийн нэр")} />
                       <SubmitButton variant="outline">Хадгалах</SubmitButton>
                     </ActionForm>
-                    <ActionForm action={deleteDepartment} confirm={`"${d.name}" хэлтсийг устгах уу? Ажилтнууд нь хэлтэсгүй болно.`}>
+                    <ActionForm action={deleteDepartment} confirm={t("\"{name}\" хэлтсийг устгах уу? Ажилтнууд нь хэлтэсгүй болно.", { name: d.name })}>
                       <input type="hidden" name="id" value={d.id} />
                       <SubmitButton variant="danger">Устгах</SubmitButton>
                     </ActionForm>

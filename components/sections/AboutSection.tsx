@@ -1,4 +1,5 @@
-import { about } from "@/lib/content";
+import { about as aboutMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { VideoFrame } from "@/components/ui/VideoFrame";
@@ -20,7 +21,7 @@ function RichText({ text }: { text: string }) {
  * Plant footage (or photo) under the paragraphs, same 40px step as header → paragraphs.
  * Until files are set in content.ts the live site shows nothing; dev shows a dashed slot saying where they go.
  */
-function AboutMedia() {
+function AboutMedia({ about }: { about: typeof aboutMn }) {
   const { video, poster, label } = about.media;
   if (video || poster) {
     return (
@@ -50,7 +51,9 @@ function AboutMedia() {
  * standard 40px step (proximity). The paragraphs are not a sequence, so no connecting line; the
  * company figures live once, on the Production visual (prägnanz).
  */
-export function AboutSection() {
+export async function AboutSection() {
+  const t = await getT();
+  const about = t.obj(aboutMn);
   return (
     <section id="about" className="scroll-mt-6 border-b border-line bg-white py-16 sm:py-24">
       <Container>
@@ -64,7 +67,7 @@ export function AboutSection() {
           ))}
         </div>
 
-        <AboutMedia />
+        <AboutMedia about={about} />
       </Container>
     </section>
   );

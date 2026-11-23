@@ -6,6 +6,7 @@ import { finishReportUpload, prepareReportUpload } from "@/app/admin/(app)/repor
 import { ACCEPT_ATTR, compressImage, uploadProblem } from "@/lib/storage/limits";
 import { periodKindLabels, periodKinds, periodLabel, periodOptions, periodStart, type PeriodKind } from "@/lib/reports/period";
 import { AField, AInput, ASelect, ATextarea, btn } from "./ui";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 /** PUT the file to the signed Storage URL with progress (same flow as the other upload forms). */
 function send(url: string, file: File, onProgress: (pct: number) => void): Promise<boolean> {
@@ -42,9 +43,10 @@ export function ReportPeriodFields({
   defaultPeriod: number;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [kind, setKind] = useState<PeriodKind>(defaultKind);
   const [period, setPeriod] = useState(defaultPeriod);
-  const options = periodOptions(kind);
+  const options = periodOptions(kind, t);
   return (
     <>
       <AField label="Хугацааны төрөл">
@@ -61,7 +63,7 @@ export function ReportPeriodFields({
         >
           {periodKinds.map((k) => (
             <option key={k} value={k}>
-              {periodKindLabels[k]}
+              {t(periodKindLabels[k])}
             </option>
           ))}
         </ASelect>
@@ -99,6 +101,7 @@ export function ReportUploadForm({
   types: { id: string; name: string }[];
   defaultTypeId?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
@@ -109,16 +112,16 @@ export function ReportUploadForm({
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
   // "" = type a new type name instead of picking one (the only choice while no types exist yet).
-  const [typeId, setTypeId] = useState(defaultTypeId && types.some((t) => t.id === defaultTypeId) ? defaultTypeId : (types[0]?.id ?? ""));
+  const [typeId, setTypeId] = useState(defaultTypeId && types.some((x) => x.id === defaultTypeId) ? defaultTypeId : (types[0]?.id ?? ""));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const picked = fd.get("file");
-    if (!(picked instanceof File) || picked.size === 0) return setMessage({ ok: false, text: "Файлаа сонгоно уу." });
+    if (!(picked instanceof File) || picked.size === 0) return setMessage({ ok: false, text: t("Файлаа сонгоно уу.") });
     const file = await compressImage(picked);
     const problem = uploadProblem(file.name, file.size);
-    if (problem) return setMessage({ ok: false, text: problem });
+    if (problem) return setMessage({ ok: false, text: t(problem) });
     const s = (k: string) => String(fd.get(k) ?? "").trim();
     const kind = s("period_kind") as PeriodKind;
     const year = Number(s("year"));
@@ -140,21 +143,21 @@ export function ReportUploadForm({
         title: s("title"),
         note: s("note") || null,
       });
-      if (!prep.ok) return setMessage({ ok: false, text: prep.message });
+      if (!prep.ok) return setMessage({ ok: false, text: t(prep.message) });
 
       const uploaded = await send(prep.signedUrl, file, setProgress);
       await finishReportUpload(prep.id, uploaded);
-      if (!uploaded) return setMessage({ ok: false, text: "Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу." });
+      if (!uploaded) return setMessage({ ok: false, text: t("Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу.") });
 
       // Keep type and period for the next file; clear the rest.
       for (const name of ["title", "note", "file"]) {
         const el = formRef.current?.elements.namedItem(name);
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = "";
       }
-      setMessage({ ok: true, text: `"${file.name}" — ${periodLabel(kind, periodStart(kind, year, period))} тайлан нэмэгдлээ.` });
+      setMessage({ ok: true, text: t("\"{name}\" — {period} тайлан нэмэгдлээ.", { name: file.name, period: periodLabel(kind, periodStart(kind, year, period), t) }) });
       router.refresh();
     } catch {
-      setMessage({ ok: false, text: "Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу." });
+      setMessage({ ok: false, text: t("Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу.") });
     } finally {
       setBusy(false);
     }
@@ -164,13 +167,13 @@ export function ReportUploadForm({
     <form ref={formRef} onSubmit={onSubmit} className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
       <AField label="Тайлангийн төрөл" hint={typeId ? undefined : "Шинэ төрөл тайлантай хамт үүснэ"}>
         {types.length > 0 && (
-          <ASelect value={typeId} onChange={(e) => setTypeId(e.target.value)} disabled={busy} aria-label="Тайлангийн төрөл">
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+          <ASelect value={typeId} onChange={(e) => setTypeId(e.target.value)} disabled={busy} aria-label={t("Тайлангийн төрөл")}>
+            {types.map((x) => (
+              <option key={x.id} value={x.id}>
+                {t(x.name)}
               </option>
             ))}
-            <option value="">+ Шинэ төрөл…</option>
+            <option value="">+ {t("Шинэ төрөл…")}</option>
           </ASelect>
         )}
         {!typeId && (
@@ -178,8 +181,8 @@ export function ReportUploadForm({
             name="new_type"
             required
             maxLength={120}
-            placeholder="ж: Санхүү, Үйлдвэрлэл"
-            aria-label="Шинэ төрлийн нэр"
+            placeholder={t("ж: Санхүү, Үйлдвэрлэл")}
+            aria-label={t("Шинэ төрлийн нэр")}
             disabled={busy}
             className={types.length > 0 ? "mt-2" : undefined}
           />
@@ -187,10 +190,10 @@ export function ReportUploadForm({
       </AField>
       <ReportPeriodFields defaultYear={lastMonth.getFullYear()} defaultPeriod={lastMonth.getMonth() + 1} disabled={busy} />
       <AField label="Гарчиг" className="sm:col-span-2">
-        <AInput name="title" maxLength={200} placeholder="Хоосон бол файлын нэрээр" disabled={busy} />
+        <AInput name="title" maxLength={200} placeholder={t("Хоосон бол файлын нэрээр")} disabled={busy} />
       </AField>
       <AField label="Тэмдэглэл" className="sm:col-span-2">
-        <ATextarea name="note" maxLength={1000} rows={1} placeholder="Заавал биш" disabled={busy} />
+        <ATextarea name="note" maxLength={1000} rows={1} placeholder={t("Заавал биш")} disabled={busy} />
       </AField>
       <AField label="Файл" hint="PDF, Word, Excel, зураг · 50 MB хүртэл" className="sm:col-span-2 xl:col-span-3">
         <input
@@ -204,7 +207,7 @@ export function ReportUploadForm({
       </AField>
       <div className="flex flex-col justify-end">
         <button type="submit" disabled={busy} aria-busy={busy} className={btn.primary}>
-          {busy ? `Байршуулж байна… ${progress}%` : "Тайлан нэмэх"}
+          {busy ? `${t("Байршуулж байна…")} ${progress}%` : t("Тайлан нэмэх")}
         </button>
       </div>
 

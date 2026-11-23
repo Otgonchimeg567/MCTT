@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Role } from "@/lib/work/labels";
 import { roleLabels } from "@/lib/work/labels";
+import { useT } from "@/components/i18n/LocaleProvider";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 
 // Lucide shapes (ISC licence).
 const icons: Record<string, ReactNode> = {
@@ -90,6 +92,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 type Props = { role: Role; name: string; email: string; department: string | null; signOut: () => Promise<void> };
 
 export function Sidebar({ role, name, email, department, signOut }: Props) {
+  const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
@@ -98,7 +101,7 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
 
   const nav = (
-    <nav aria-label="Админ цэс" className="flex flex-col gap-1">
+    <nav aria-label={t("Админ цэс")} className="flex flex-col gap-1">
       {visible.map((i) => {
         const active = isActive(i.href);
         return (
@@ -111,7 +114,7 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
             }`}
           >
             <Icon name={i.icon} />
-            {i.label}
+            {t(i.label)}
           </Link>
         );
       })}
@@ -123,12 +126,13 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
       <p className="truncate text-sm font-bold text-ink">{name}</p>
       <p className="truncate text-xs text-muted">{email}</p>
       <p className="pt-1 text-xs font-semibold text-brand">
-        {roleLabels[role]}
+        {t(roleLabels[role])}
         {department ? ` · ${department}` : ""}
       </p>
+      <LanguageSwitch className="mt-2.5 w-full justify-center" />
       <form action={signOut} className="pt-2.5">
         <button type="submit" className="w-full rounded-full border border-line bg-white py-1.5 text-xs font-semibold text-body transition hover:border-red-200 hover:text-red-600">
-          Гарах
+          {t("Гарах")}
         </button>
       </form>
     </div>
@@ -140,7 +144,7 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
         <Link href="/admin" className="flex items-center gap-2">
           <Image src="/images/logo.png" alt="" width={40} height={30} className="h-8 w-auto" />
-          <span className="font-display text-sm font-extrabold text-ink">Ажлын систем</span>
+          <span className="font-display text-sm font-extrabold text-ink">{t("Ажлын систем")}</span>
         </Link>
         <button
           type="button"
@@ -149,7 +153,7 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
           aria-controls="admin-mobile-nav"
           className="flex size-10 items-center justify-center rounded-full border border-line text-ink"
         >
-          <span className="sr-only">Цэс</span>
+          <span className="sr-only">{t("Цэс")}</span>
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
             {open ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M4 6h16M4 12h16M4 18h16" />}
           </svg>
@@ -167,8 +171,8 @@ export function Sidebar({ role, name, email, department, signOut }: Props) {
         <Link href="/admin" className="flex items-center gap-3 px-1">
           <Image src="/images/logo.png" alt="" width={48} height={36} className="h-9 w-auto" />
           <span className="leading-tight">
-            <span className="block font-display text-[15px] font-extrabold text-ink">Эм Си Ти Ти</span>
-            <span className="block text-xs text-muted">Ажлын систем</span>
+            <span className="block font-display text-[15px] font-extrabold text-ink">{t("Эм Си Ти Ти")}</span>
+            <span className="block text-xs text-muted">{t("Ажлын систем")}</span>
           </span>
         </Link>
         <div className="flex-1 overflow-y-auto">{nav}</div>

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from "rea
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/work/action";
 import { btn } from "./ui";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -22,6 +23,7 @@ export function ActionForm({
   /** Ask before submitting (e.g. deletes). */
   confirm?: string;
 }) {
+  const t = useT();
   const [state, formAction] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
 
@@ -35,7 +37,7 @@ export function ActionForm({
       action={formAction}
       className={className}
       onSubmit={(e) => {
-        if (confirmText && !window.confirm(confirmText)) e.preventDefault();
+        if (confirmText && !window.confirm(t(confirmText))) e.preventDefault();
       }}
     >
       {children}
@@ -44,7 +46,7 @@ export function ActionForm({
           role={state.ok ? "status" : "alert"}
           className={`col-span-full mt-1 rounded-xl px-3.5 py-2.5 text-sm font-medium ${state.ok ? "bg-mint text-leaf" : "bg-red-50 text-red-700"}`}
         >
-          {state.message}
+          {t(state.message)}
         </p>
       )}
     </form>
@@ -52,10 +54,11 @@ export function ActionForm({
 }
 
 export function SubmitButton({ children, variant = "primary", pendingText = "Түр хүлээнэ үү…" }: { children: ReactNode; variant?: keyof typeof btn; pendingText?: string }) {
+  const t = useT();
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} aria-busy={pending} className={btn[variant]}>
-      {pending ? pendingText : children}
+      {pending ? t(pendingText) : typeof children === "string" ? t(children) : children}
     </button>
   );
 }
@@ -76,6 +79,7 @@ export function AutoSubmitSelect({
   options: { value: string; label: string }[];
   label: string;
 }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState(action, null);
   return (
     <form action={formAction} className="flex flex-col gap-1">
@@ -84,7 +88,7 @@ export function AutoSubmitSelect({
       ))}
       <select
         name={name}
-        aria-label={label}
+        aria-label={t(label)}
         defaultValue={defaultValue}
         disabled={pending}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
@@ -92,16 +96,17 @@ export function AutoSubmitSelect({
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {t(o.label)}
           </option>
         ))}
       </select>
-      {state && !state.ok && <span className="text-xs text-red-600">{state.message}</span>}
+      {state && !state.ok && <span className="text-xs text-red-600">{t(state.message)}</span>}
     </form>
   );
 }
 
 export function PasswordInput({ name, autoComplete, placeholder, minLength }: { name: string; autoComplete: string; placeholder?: string; minLength?: number }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
@@ -109,7 +114,7 @@ export function PasswordInput({ name, autoComplete, placeholder, minLength }: { 
         name={name}
         type={shown ? "text" : "password"}
         autoComplete={autoComplete}
-        placeholder={placeholder}
+        placeholder={placeholder && t(placeholder)}
         minLength={minLength}
         required
         className="w-full rounded-xl border border-line bg-white py-2.5 pr-20 pl-3.5 text-[14px] text-ink outline-none transition focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
@@ -120,7 +125,7 @@ export function PasswordInput({ name, autoComplete, placeholder, minLength }: { 
         aria-pressed={shown}
         className="absolute inset-y-0 right-1.5 my-1.5 rounded-lg px-2.5 text-xs font-semibold text-brand hover:bg-lilac"
       >
-        {shown ? "Нуух" : "Харах"}
+        {shown ? t("Нуух") : t("Харах")}
       </button>
     </div>
   );

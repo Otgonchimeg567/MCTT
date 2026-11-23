@@ -4,6 +4,7 @@ import { useActionState, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/work/action";
 import { btn } from "./ui";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -21,13 +22,14 @@ export function ConfirmDelete({
   description?: ReactNode;
   label?: string;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [state, formAction] = useActionState(action, null);
 
   return (
     <>
       <button type="button" onClick={() => ref.current?.showModal()} className={btn.danger}>
-        {label}
+        {t(label)}
       </button>
       <dialog
         ref={ref}
@@ -38,18 +40,18 @@ export function ConfirmDelete({
           {Object.entries(hidden).map(([k, v]) => (
             <input key={k} type="hidden" name={k} value={v} />
           ))}
-          <h2 className="text-lg font-semibold text-ink">{title}</h2>
-          {description && <p className="text-sm text-muted">{description}</p>}
+          <h2 className="text-lg font-semibold text-ink">{t(title)}</h2>
+          {description && <p className="text-sm text-muted">{typeof description === "string" ? t(description) : description}</p>}
           {state && !state.ok && state.message && (
             <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
-              {state.message}
+              {t(state.message)}
             </p>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => ref.current?.close()} className={btn.outline}>
-              Болих
+              {t("Болих")}
             </button>
-            <ConfirmButton label={label} />
+            <ConfirmButton label={t(label)} pendingText={t("Устгаж байна…")} />
           </div>
         </form>
       </dialog>
@@ -57,7 +59,7 @@ export function ConfirmDelete({
   );
 }
 
-function ConfirmButton({ label }: { label: string }) {
+function ConfirmButton({ label, pendingText }: { label: string; pendingText: string }) {
   const { pending } = useFormStatus();
   return (
     <button
@@ -66,7 +68,7 @@ function ConfirmButton({ label }: { label: string }) {
       aria-busy={pending}
       className="inline-flex items-center justify-center rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
     >
-      {pending ? "Устгаж байна…" : label}
+      {pending ? pendingText : label}
     </button>
   );
 }

@@ -10,6 +10,8 @@ import { ActionForm, SubmitButton } from "@/components/admin/forms";
 import { HrEmployeeFields } from "@/components/admin/HrEmployeeFields";
 import { ConfirmDelete } from "@/components/admin/ConfirmDelete";
 import { createHrEmployee, deleteHrEmployee } from "./hr-actions";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/core";
 
 type SP = Promise<{ q?: string; dept?: string; status?: string; login?: string; alert?: string }>;
 
@@ -21,6 +23,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: SP
 }
 
 async function HrList({ sp }: { sp: Awaited<SP> }) {
+  const t = await getT();
   const [allRes, departments] = await Promise.all([getEmployees().then((v) => ({ v }), (e: unknown) => ({ e })), getDepartments()]);
   if ("e" in allRes) {
     const missing = /PGRST205|employees|schema cache/i.test(String((allRes.e as { code?: string; message?: string })?.code ?? "") + String((allRes.e as { message?: string })?.message ?? ""));
@@ -29,8 +32,9 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
       <>
         <PageHeader title="Ажилтнууд" />
         <Notice tone="amber">
-          Хувийн хэргийн хүснэгтүүд өгөгдлийн санд хараахан үүсээгүй байна. Supabase Dashboard → SQL Editor дээр
-          <code className="mx-1 font-mono">supabase/migrations/20261117090000_hr_records.sql</code>-г ажиллуулна уу.
+          {t("Хувийн хэргийн хүснэгтүүд өгөгдлийн санд хараахан үүсээгүй байна. Supabase Dashboard → SQL Editor дээр")}
+          <code className="mx-1 font-mono">supabase/migrations/20261117090000_hr_records.sql</code>
+          {t("-г ажиллуулна уу.")}
         </Notice>
       </>
     );
@@ -52,16 +56,19 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
     <>
       <PageHeader
         title="Ажилтнууд"
-        description={`${active} ажиллаж байгаа · нийт ${all.length} хувийн хэрэг${withAlerts ? ` · ${withAlerts} анхааруулгатай` : ""}`}
+        description={
+          t("{active} ажиллаж байгаа · нийт {total} хувийн хэрэг", { active, total: all.length }) +
+          (withAlerts ? t(" · {n} анхааруулгатай", { n: withAlerts }) : "")
+        }
       />
 
       <FilterBar resetHref="/admin/employees">
         <AField label="Хайх">
-          <AInput name="q" defaultValue={sp.q} placeholder="Нэр, тушаал, утас, РД…" />
+          <AInput name="q" defaultValue={sp.q} placeholder={t("Нэр, тушаал, утас, РД…")} />
         </AField>
         <AField label="Хэлтэс">
           <ASelect name="dept" defaultValue={sp.dept ?? ""}>
-            <option value="">Бүгд</option>
+            <option value="">{t("Бүгд")}</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -71,31 +78,31 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
         </AField>
         <AField label="Төлөв">
           <ASelect name="status" defaultValue={sp.status ?? ""}>
-            <option value="">Бүгд</option>
+            <option value="">{t("Бүгд")}</option>
             {Object.entries(employeeStatusLabels).map(([v, l]) => (
               <option key={v} value={v}>
-                {l}
+                {t(l)}
               </option>
             ))}
           </ASelect>
         </AField>
         <AField label="Нэвтрэх эрх">
           <ASelect name="login" defaultValue={sp.login ?? ""}>
-            <option value="">Бүгд</option>
-            <option value="yes">Байгаа</option>
-            <option value="no">Байхгүй</option>
+            <option value="">{t("Бүгд")}</option>
+            <option value="yes">{t("Байгаа")}</option>
+            <option value="no">{t("Байхгүй")}</option>
           </ASelect>
         </AField>
         <AField label="Анхааруулга">
           <ASelect name="alert" defaultValue={sp.alert ?? ""}>
-            <option value="">Бүгд</option>
-            <option value="1">Гэрээ / гэрчилгээ дуусах</option>
+            <option value="">{t("Бүгд")}</option>
+            <option value="1">{t("Гэрээ / гэрчилгээ дуусах")}</option>
           </ASelect>
         </AField>
       </FilterBar>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <Card title={`Хувийн хэрэг (${rows.length})`}>
+        <Card title={t("Хувийн хэрэг ({n})", { n: rows.length })}>
           {rows.length === 0 ? (
             <EmptyState title="Ажилтан олдсонгүй" description={all.length ? "Шүүлтүүрээ өөрчилж үзнэ үү." : "Баруун талын формоор эхний ажилтнаа нэмнэ үү."} />
           ) : (
@@ -110,7 +117,7 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
                   <Th />
                 </tr>
               </thead>
-              {groupByDepartment(rows).map((g) => (
+              {groupByDepartment(rows, t("Хэлтэсгүй")).map((g) => (
                 <tbody key={g.key}>
                   <tr>
                     <td colSpan={6} className="border-y border-line bg-lilac/60 px-4 py-2 text-xs font-bold tracking-wide text-brand uppercase">
@@ -118,7 +125,7 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
                     </td>
                   </tr>
                   {g.rows.map((e) => (
-                    <HrRow key={e.id} e={e} />
+                    <HrRow key={e.id} e={e} t={t} />
                   ))}
                 </tbody>
               ))}
@@ -127,7 +134,7 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
         </Card>
 
         <Card title="Ажилтан нэмэх">
-          <p className="pb-3 text-sm text-muted">Хувийн хэрэг нээнэ. Нэвтрэх эрх хэрэгтэй бол дараа нь ажилтны хавтаснаас үүсгэнэ.</p>
+          <p className="pb-3 text-sm text-muted">{t("Хувийн хэрэг нээнэ. Нэвтрэх эрх хэрэгтэй бол дараа нь ажилтны хавтаснаас үүсгэнэ.")}</p>
           <NewEmployeeForm departments={departments} />
         </Card>
       </div>
@@ -136,13 +143,13 @@ async function HrList({ sp }: { sp: Awaited<SP> }) {
 }
 
 /** Department groups sorted by name (no department last); people inside sorted by name. */
-function groupByDepartment(rows: EmployeeListItem[]) {
+function groupByDepartment(rows: EmployeeListItem[], noDepartment: string) {
   const byName = (a: string, b: string) => a.localeCompare(b, "mn");
   const groups = new Map<string, { key: string; name: string; rows: EmployeeListItem[] }>();
   for (const e of rows) {
     const key = e.departmentId ?? "";
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { key: key || "none", name: e.departmentName ?? "Хэлтэсгүй", rows: [] }));
+    if (!g) groups.set(key, (g = { key: key || "none", name: e.departmentName ?? noDepartment, rows: [] }));
     g.rows.push(e);
   }
   const list = [...groups.values()];
@@ -150,7 +157,7 @@ function groupByDepartment(rows: EmployeeListItem[]) {
   return list.sort((a, b) => (a.key === "none" ? 1 : b.key === "none" ? -1 : byName(a.name, b.name)));
 }
 
-function HrRow({ e }: { e: EmployeeListItem }) {
+function HrRow({ e, t }: { e: EmployeeListItem; t: T }) {
   const days = e.nextExpiry ? daysUntil(e.nextExpiry) : null;
   return (
     <tr className={e.status === "left" ? "opacity-60" : ""}>
@@ -158,7 +165,7 @@ function HrRow({ e }: { e: EmployeeListItem }) {
         <Link href={`/admin/employees/${e.id}`} className="font-semibold text-ink hover:text-brand">
           {e.fullName}
         </Link>
-        <p className="text-xs text-muted">{e.profileId ? "✓ Нэвтрэх эрхтэй" : "Нэвтрэх эрхгүй"}</p>
+        <p className="text-xs text-muted">{e.profileId ? `✓ ${t("Нэвтрэх эрхтэй")}` : t("Нэвтрэх эрхгүй")}</p>
       </Td>
       <Td>
         <p>{e.departmentName ?? "—"}</p>
@@ -166,13 +173,13 @@ function HrRow({ e }: { e: EmployeeListItem }) {
       </Td>
       <Td className="whitespace-nowrap">
         <p>{fmtDate(e.hireDate)}</p>
-        <p className="text-xs text-muted">{employmentTypeLabels[e.employmentType]}</p>
+        <p className="text-xs text-muted">{t(employmentTypeLabels[e.employmentType])}</p>
       </Td>
       <Td className="whitespace-nowrap">
-        <span className="font-semibold text-ink">{e.docCount}</span> <span className="text-muted">файл</span>
+        <span className="font-semibold text-ink">{e.docCount}</span> <span className="text-muted">{t("файл")}</span>
         {days !== null && (
           <p className="pt-1">
-            <Badge tone={days < 0 ? "red" : "amber"}>{days < 0 ? "Хугацаа дууссан" : `${days} хоногт дуусна`}</Badge>
+            <Badge tone={days < 0 ? "red" : "amber"}>{days < 0 ? t("Хугацаа дууссан") : t("{n} хоногт дуусна", { n: days })}</Badge>
           </p>
         )}
       </Td>
@@ -182,15 +189,17 @@ function HrRow({ e }: { e: EmployeeListItem }) {
       <Td className="text-right whitespace-nowrap">
         <div className="flex items-center justify-end gap-3">
           <Link href={`/admin/employees/${e.id}?tab=docs`} className={btn.link}>
-            Хавтас →
+            {t("Хавтас")} →
           </Link>
           <ConfirmDelete
             action={deleteHrEmployee}
             hidden={{ id: e.id }}
             description={
               <>
-                <span className="font-semibold text-ink">{e.fullName}</span>-ийн хувийн хэрэг
-                {e.docCount ? `, ${e.docCount} бичиг баримт` : ""} бүрмөсөн устна. Буцаах боломжгүй.
+                <span className="font-semibold text-ink">{e.fullName}</span>
+                {t("-ийн хувийн хэрэг")}
+                {e.docCount ? t(", {n} бичиг баримт", { n: e.docCount }) : ""}
+                {t(" бүрмөсөн устна. Буцаах боломжгүй.")}
               </>
             }
           />
@@ -213,18 +222,19 @@ function NewEmployeeForm({ departments }: { departments: Department[] }) {
 
 /** Manager view: unchanged department team list (logins only, no HR documents). */
 async function TeamList({ me, q: rawQ }: { me: Me; q?: string }) {
+  const t = await getT();
   const team = await getTeam(me);
   const q = (rawQ ?? "").trim().toLowerCase();
   const rows = team.filter((p) => !q || [p.fullName, p.email, p.phone ?? "", p.position ?? ""].some((v) => v.toLowerCase().includes(q)));
   return (
     <>
-      <PageHeader title="Ажилтнууд" description={`${me.departmentName ?? "Таны"} багийн ${team.length} ажилтан`} />
+      <PageHeader title="Ажилтнууд" description={t("{dept} багийн {n} ажилтан", { dept: me.departmentName ?? t("Таны"), n: team.length })} />
       <FilterBar resetHref="/admin/employees">
         <AField label="Хайх">
-          <AInput name="q" defaultValue={rawQ} placeholder="Нэр, имэйл, утас…" />
+          <AInput name="q" defaultValue={rawQ} placeholder={t("Нэр, имэйл, утас…")} />
         </AField>
       </FilterBar>
-      <Card title={`Жагсаалт (${rows.length})`}>
+      <Card title={t("Жагсаалт ({n})", { n: rows.length })}>
         {rows.length === 0 ? (
           <EmptyState title="Ажилтан олдсонгүй" />
         ) : (
@@ -250,7 +260,7 @@ async function TeamList({ me, q: rawQ }: { me: Me; q?: string }) {
                   <Td>
                     <Badge tone={roleTone[p.role]}>{roleLabels[p.role]}</Badge>
                   </Td>
-                  <Td>{p.isActive ? <Badge tone="green">Идэвхтэй</Badge> : <Badge>Идэвхгүй</Badge>}</Td>
+                  <Td>{p.isActive ? <Badge tone="green">{t("Идэвхтэй")}</Badge> : <Badge>{t("Идэвхгүй")}</Badge>}</Td>
                 </tr>
               ))}
             </tbody>

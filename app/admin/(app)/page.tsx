@@ -7,6 +7,7 @@ import { roleLabels, taskStatusLabels, taskStatusTone, type TaskStatus } from "@
 import { AField, AInput, ASelect, Badge, Card, EmptyState, FilterBar, Notice, PageHeader, Progress, StatCard, Table, Td, Th, btn } from "@/components/admin/ui";
 import { daysUntil, getExpiringDocuments } from "@/lib/hr/queries";
 import { EXPIRY_WARN_DAYS } from "@/lib/hr/labels";
+import { getT } from "@/lib/i18n/server";
 
 type SP = Promise<{ from?: string; to?: string; dept?: string; emp?: string; denied?: string }>;
 
@@ -15,6 +16,8 @@ type TaskRow = { id: string; title: string; assignee_id: string | null; status: 
 
 export default async function DashboardPage({ searchParams }: { searchParams: SP }) {
   const me = await requireMe();
+  const t = await getT();
+  const fmtH = (n: number) => fmtHours(n, t("ц"));
   const sp = await searchParams;
   const today = todayISO();
   const from = sp.from && isISODate(sp.from) ? sp.from : addDays(today, -6);
@@ -45,14 +48,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
 
   const logs = logsRes.data ?? [];
   const tasks = tasksRes.data ?? [];
-  const isOverdue = (t: TaskRow) => !!t.due_date && t.due_date < today && t.status !== "done";
-  const inProgress = tasks.filter((t) => t.status === "in_progress").length;
+  const isOverdue = (task: TaskRow) => !!task.due_date && task.due_date < today && task.status !== "done";
+  const inProgress = tasks.filter((task) => task.status === "in_progress").length;
   const overdue = tasks.filter(isOverdue);
   const totalHours = logs.reduce((s, l) => s + Number(l.hours), 0);
 
   const perPerson = scoped.map((p) => {
-    const mine = tasks.filter((t) => t.assignee_id === p.id);
-    const done = mine.filter((t) => t.status === "done").length;
+    const mine = tasks.filter((task) => task.assignee_id === p.id);
+    const done = mine.filter((task) => task.status === "done").length;
     return {
       person: p,
       hours: logs.filter((l) => l.profile_id === p.id).reduce((s, l) => s + Number(l.hours), 0),
@@ -81,16 +84,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
   return (
     <>
       <PageHeader
-        title={`Сайн байна уу, ${me.fullName.split(" ")[0]}`}
-        description={`${scopeLabel} · ${roleLabels[me.role]} · ${fmtDate(from)} – ${fmtDate(to)}`}
+        title={t("Сайн байна уу, {name}", { name: me.fullName.split(" ")[0] })}
+        description={`${t(scopeLabel)} · ${t(roleLabels[me.role])} · ${fmtDate(from)} – ${fmtDate(to)}`}
         actions={
           <>
             <Link href="/admin/work-logs" className={btn.primary}>
-              + Ажлын бүртгэл
+              + {t("Ажлын бүртгэл")}
             </Link>
             {me.role !== "employee" && (
               <Link href="/admin/tasks" className={btn.outline}>
-                + Даалгавар
+                + {t("Даалгавар")}
               </Link>
             )}
           </>
@@ -113,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
         {me.role === "admin" && (
           <AField label="Хэлтэс">
             <ASelect name="dept" defaultValue={sp.dept ?? ""}>
-              <option value="">Бүх хэлтэс</option>
+              <option value="">{t("Бүх хэлтэс")}</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -125,7 +128,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
         {me.role !== "employee" && (
           <AField label="Ажилтан">
             <ASelect name="emp" defaultValue={sp.emp ?? ""}>
-              <option value="">Бүх ажилтан</option>
+              <option value="">{t("Бүх ажилтан")}</option>
               {team.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.fullName}
@@ -140,7 +143,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
         <StatCard label="Өнөөдрийн бүртгэл" value={todayRes.count ?? 0} hint={fmtDate(today)} />
         <StatCard label="Хийгдэж буй даалгавар" value={inProgress} tone="amber" />
         <StatCard label="Хугацаа хэтэрсэн" value={overdue.length} tone={overdue.length ? "red" : "green"} />
-        <StatCard label="Зарцуулсан цаг" value={fmtHours(totalHours)} hint="Сонгосон хугацаанд" tone="green" />
+        <StatCard label="Зарцуулсан цаг" value={fmtH(totalHours)} hint="Сонгосон хугацаанд" tone="green" />
       </div>
 
       <div className="grid gap-6 pt-6 xl:grid-cols-[1.6fr_1fr]">
@@ -163,15 +166,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
                   <tr key={r.person.id}>
                     <Td>
                       <p className="font-semibold text-ink">{r.person.fullName}</p>
-                      <p className="text-xs text-muted">{r.person.departmentName ?? "Хэлтэсгүй"}</p>
+                      <p className="text-xs text-muted">{r.person.departmentName ?? t("Хэлтэсгүй")}</p>
                     </Td>
                     <Td>{r.logCount}</Td>
-                    <Td>{fmtHours(r.hours)}</Td>
+                    <Td>{fmtH(r.hours)}</Td>
                     <Td>
                       {r.done}/{r.total}
                       {r.overdue > 0 && (
                         <span className="ml-2">
-                          <Badge tone="red">{r.overdue} хэтэрсэн</Badge>
+                          <Badge tone="red">{t("{n} хэтэрсэн", { n: r.overdue })}</Badge>
                         </span>
                       )}
                     </Td>
@@ -185,19 +188,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
           )}
         </Card>
 
-        <Card title="Хугацаа хэтэрсэн даалгавар" actions={<Link href="/admin/tasks?overdue=1" className={btn.link}>Бүгд</Link>}>
+        <Card title="Хугацаа хэтэрсэн даалгавар" actions={<Link href="/admin/tasks?overdue=1" className={btn.link}>{t("Бүгд")}</Link>}>
           {overdue.length === 0 ? (
             <EmptyState title="Хугацаа хэтэрсэн даалгавар алга" description="Бүх ажил хугацаандаа явж байна." />
           ) : (
             <ul className="flex flex-col divide-y divide-line-soft">
-              {overdue.slice(0, 8).map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <Link href={`/admin/tasks/${t.id}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-brand">
-                    {t.title}
+              {overdue.slice(0, 8).map((task) => (
+                <li key={task.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <Link href={`/admin/tasks/${task.id}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-brand">
+                    {task.title}
                   </Link>
                   <span className="flex shrink-0 items-center gap-2">
-                    <Badge tone={taskStatusTone[t.status]}>{taskStatusLabels[t.status]}</Badge>
-                    <span className="text-xs font-semibold text-red-600">{fmtDate(t.due_date)}</span>
+                    <Badge tone={taskStatusTone[task.status]}>{taskStatusLabels[task.status]}</Badge>
+                    <span className="text-xs font-semibold text-red-600">{fmtDate(task.due_date)}</span>
                   </span>
                 </li>
               ))}
@@ -208,7 +211,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
 
       {expiring.length > 0 && (
         <div className="pt-6">
-          <Card title={`Дуусах гэрээ, гэрчилгээ (${EXPIRY_WARN_DAYS} хоногт)`} actions={<Link href="/admin/employees?alert=1" className={btn.link}>Бүгд</Link>}>
+          <Card title={t("Дуусах гэрээ, гэрчилгээ ({n} хоногт)", { n: EXPIRY_WARN_DAYS })} actions={<Link href="/admin/employees?alert=1" className={btn.link}>{t("Бүгд")}</Link>}>
             <ul className="flex flex-col divide-y divide-line-soft">
               {expiring.map((d) => {
                 const days = daysUntil(d.validUntil!);
@@ -219,7 +222,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
                     </Link>
                     <span className="flex shrink-0 items-center gap-2">
                       <span className="text-xs text-muted">{fmtDate(d.validUntil)}</span>
-                      <Badge tone={days < 0 ? "red" : "amber"}>{days < 0 ? "Дууссан" : `${days} хоног`}</Badge>
+                      <Badge tone={days < 0 ? "red" : "amber"}>{days < 0 ? t("Дууссан") : t("{n} хоног", { n: days })}</Badge>
                     </span>
                   </li>
                 );
@@ -247,7 +250,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
                   <tr key={d.name}>
                     <Td className="font-semibold text-ink">{d.name}</Td>
                     <Td>{d.people}</Td>
-                    <Td>{fmtHours(d.hours)}</Td>
+                    <Td>{fmtH(d.hours)}</Td>
                     <Td>
                       {d.done}/{d.total}
                     </Td>

@@ -5,6 +5,7 @@ import type { Product } from "@/lib/types";
 import { validateQuoteRequest, type FieldErrors } from "@/lib/validation";
 import { Field, fieldErrorId } from "@/components/ui/Field";
 import { Input, Select, Textarea } from "@/components/ui/Input";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 type Status = { kind: "idle" } | { kind: "submitting" } | { kind: "success" } | { kind: "error"; message: string };
 
@@ -18,6 +19,7 @@ export function QuoteRequestForm({
   initialProductId?: string;
   onDone: () => void;
 }) {
+  const t = useT();
   const defaultProductId =
     products.find((p) => p.id === initialProductId)?.id ?? products.find((p) => p.highlighted)?.id ?? products[0]?.id;
   const [requestType, setRequestType] = useState<"buy" | "supply">("buy");
@@ -52,13 +54,13 @@ export function QuoteRequestForm({
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setErrors(json.fields ?? {});
-        setStatus({ kind: "error", message: json.error ?? "Алдаа гарлаа." });
+        setStatus({ kind: "error", message: t(json.error ?? "Алдаа гарлаа.") });
         return;
       }
       form.reset();
       setStatus({ kind: "success" });
     } catch {
-      setStatus({ kind: "error", message: "Сүлжээний алдаа. Дахин оролдоно уу." });
+      setStatus({ kind: "error", message: t("Сүлжээний алдаа. Дахин оролдоно уу.") });
     }
   }
 
@@ -66,8 +68,8 @@ export function QuoteRequestForm({
     return (
       <div className="flex flex-col items-center gap-4 py-10 text-center">
         <span className="flex size-14 items-center justify-center rounded-full bg-mint text-2xl text-leaf">✓</span>
-        <h3 className="font-display text-2xl font-extrabold text-ink">Хүсэлт хүлээн авлаа</h3>
-        <p className="max-w-[360px] text-muted">Манай менежер тантай удахгүй холбогдоно. Баярлалаа!</p>
+        <h3 className="font-display text-2xl font-extrabold text-ink">{t("Хүсэлт хүлээн авлаа")}</h3>
+        <p className="max-w-[360px] text-muted">{t("Манай менежер тантай удахгүй холбогдоно. Баярлалаа!")}</p>
         <button
           type="button"
           onClick={() => {
@@ -76,7 +78,7 @@ export function QuoteRequestForm({
           }}
           className="mt-2 rounded-full bg-brand-gradient px-[22px] py-3 text-[15px] font-semibold text-white"
         >
-          Хаах
+          {t("Хаах")}
         </button>
       </div>
     );
@@ -84,7 +86,7 @@ export function QuoteRequestForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label="Хүсэлтийн төрөл" className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1">
+      <div role="radiogroup" aria-label={t("Хүсэлтийн төрөл")} className="grid grid-cols-2 gap-1 rounded-full bg-sand p-1">
         {(
           [
             ["buy", "Баяжмал худалдан авах"],
@@ -101,7 +103,7 @@ export function QuoteRequestForm({
               requestType === value ? "bg-white text-brand shadow-sm" : "text-muted hover:text-ink"
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -157,7 +159,7 @@ export function QuoteRequestForm({
         disabled={status.kind === "submitting"}
         className="mt-1 rounded-full bg-brand-gradient px-[22px] py-3 text-[15px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
       >
-        {status.kind === "submitting" ? "Илгээж байна…" : "Хүсэлт илгээх"}
+        {status.kind === "submitting" ? t("Илгээж байна…") : t("Хүсэлт илгээх")}
       </button>
     </form>
   );

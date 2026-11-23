@@ -3,8 +3,12 @@ import type { ReactNode } from "react";
 import { requireMe } from "@/lib/auth";
 import { Sidebar } from "@/components/admin/Sidebar";
 import { signOut } from "@/app/admin/login/actions";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Ажлын систем — MCTT", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Ажлын систем — MCTT"), robots: { index: false } };
+}
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {

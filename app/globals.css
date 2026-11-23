@@ -29,8 +29,9 @@
   --color-surface: #ffffff;
   --color-on-brand: #ffffff;
 
-  --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Latin/Cyrillic from the self-hosted fonts; Chinese glyphs fall through to the system CJK fonts. */
+  --font-sans: "Golos Text Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", ui-sans-serif, system-ui, sans-serif;
 }
 
 @utility bg-brand-gradient {

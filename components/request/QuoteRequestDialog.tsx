@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/lib/types";
 import { QuoteRequestForm } from "./QuoteRequestForm";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 import { isRequestHash } from "@/lib/request";
 
@@ -11,6 +12,7 @@ import { isRequestHash } from "@/lib/request";
  * on the page can open it — no shared client state needed.
  */
 export function QuoteRequestDialog({ products }: { products: Product[] }) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [formKey, setFormKey] = useState(0);
   const [productId, setProductId] = useState<string | undefined>();
@@ -56,14 +58,14 @@ export function QuoteRequestDialog({ products }: { products: Product[] }) {
         <div className="flex items-start justify-between gap-4 pb-5">
           <div>
             <h2 id="request-title" className="font-display text-2xl font-extrabold text-ink">
-              Хүсэлт илгээх
+              {t("Хүсэлт илгээх")}
             </h2>
-            <p className="pt-1 text-[15px] text-muted">Мэдээллээ үлдээвэл бид тантай холбогдоно.</p>
+            <p className="pt-1 text-[15px] text-muted">{t("Мэдээллээ үлдээвэл бид тантай холбогдоно.")}</p>
           </div>
           <button
             type="button"
             onClick={close}
-            aria-label="Хаах"
+            aria-label={t("Хаах")}
             className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-muted hover:text-ink"
           >
             ✕

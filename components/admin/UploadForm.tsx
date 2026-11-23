@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { findDuplicates, finishUpload, prepareUpload, type Duplicate } from "@/app/admin/(app)/files/actions";
 import { ACCEPT_ATTR, LARGE_PDF_BYTES, compressImage, extOf, uploadProblem } from "@/lib/storage/limits";
 import { AField, AInput, ASelect, btn } from "./ui";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 type Option = { id: string; label: string };
 const PARALLEL = 2;
@@ -53,6 +54,7 @@ export function UploadForm({
   defaultFolder?: string;
   defaultTask?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,9 +82,9 @@ export function UploadForm({
       }
       const note =
         file !== original
-          ? `Зургийг шахлаа: ${fmtSize(original.size)} → ${fmtSize(file.size)}`
+          ? t("Зургийг шахлаа: {from} → {to}", { from: fmtSize(original.size), to: fmtSize(file.size) })
           : extOf(file.name) === "pdf" && file.size > LARGE_PDF_BYTES
-            ? "Том PDF — скан нягтралыг 200–300 dpi, хар-цагаан болговол 5–10 дахин багасна."
+            ? t("Том PDF — скан нягтралыг 200–300 dpi, хар-цагаан болговол 5–10 дахин багасна.")
             : undefined;
       fresh.push({ key, file, status: "ready", progress: 0, note });
     }
@@ -99,7 +101,7 @@ export function UploadForm({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const queue = items.filter((i) => i.status === "ready" || i.status === "error");
-    if (!queue.length) return setMessage({ ok: false, text: items.length ? "Байршуулах файл алга (давхардсан эсвэл хэт том)." : "Файлаа сонгоно уу эсвэл чирж оруулна уу." });
+    if (!queue.length) return setMessage({ ok: false, text: items.length ? t("Байршуулах файл алга (давхардсан эсвэл хэт том).") : t("Файлаа сонгоно уу эсвэл чирж оруулна уу.") });
 
     const fd = new FormData(e.currentTarget);
     const meta = {
@@ -133,7 +135,11 @@ export function UploadForm({
 
     setBusy(false);
     const failed = queue.length - done;
-    setMessage(failed ? { ok: false, text: `${done} файл байршлаа, ${failed} файлд алдаа гарлаа — «Байршуулах» дарж дахин оролдоно уу.` } : { ok: true, text: `${done} файл байршлаа.` });
+    setMessage(
+      failed
+        ? { ok: false, text: t("{done} файл байршлаа, {failed} файлд алдаа гарлаа — «Байршуулах» дарж дахин оролдоно уу.", { done, failed }) }
+        : { ok: true, text: t("{n} файл байршлаа.", { n: done }) },
+    );
     if (done) router.refresh();
   }
 
@@ -160,9 +166,10 @@ export function UploadForm({
         <svg viewBox="0 0 24 24" className="size-7 text-brand" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
-        <span className="text-sm font-semibold text-ink">Файлаа энд чирж оруулна уу</span>
+        <span className="text-sm font-semibold text-ink">{t("Файлаа энд чирж оруулна уу")}</span>
         <span className="text-xs text-muted">
-          эсвэл <span className="font-semibold text-brand underline">сонгох</span> · олон файл зэрэг · PDF, Word, Excel, зураг, ZIP · тус бүр 50 MB хүртэл
+          {t("эсвэл")} <span className="font-semibold text-brand underline">{t("сонгох")}</span> ·{" "}
+          {t("олон файл зэрэг · PDF, Word, Excel, зураг, ZIP · тус бүр 50 MB хүртэл")}
         </span>
         <input
           ref={inputRef}
@@ -188,9 +195,9 @@ export function UploadForm({
                   {it.file.name}
                 </span>
                 <span className="shrink-0 text-xs text-muted">{fmtSize(it.file.size)}</span>
-                <StatusChip it={it} />
+                <StatusChip it={it} t={t} />
                 {!busy && it.status !== "uploading" && (
-                  <button type="button" aria-label="Хасах" onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="shrink-0 px-1 text-muted hover:text-red-600">
+                  <button type="button" aria-label={t("Хасах")} onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="shrink-0 px-1 text-muted hover:text-red-600">
                     ×
                   </button>
                 )}
@@ -198,10 +205,10 @@ export function UploadForm({
               {it.status === "duplicate" && it.dup && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700">
                   <span>
-                    Аль хэдийн байна · {fmtDay(it.dup.createdAt)} · {it.dup.folderName ?? "Хавтасгүй"}
+                    {t("Аль хэдийн байна")} · {fmtDay(it.dup.createdAt)} · {it.dup.folderName ?? t("Хавтасгүй")}
                   </span>
                   <button type="button" onClick={() => patch(it.key, { status: "ready" })} className="font-semibold text-brand hover:underline">
-                    Ямар ч байсан оруулах
+                    {t("Ямар ч байсан оруулах")}
                   </button>
                 </div>
               )}
@@ -210,7 +217,7 @@ export function UploadForm({
                   <div className="h-full rounded-full bg-gradient-to-r from-brand-blue to-brand-violet transition-[width]" style={{ width: `${it.progress}%` }} />
                 </div>
               )}
-              {(it.status === "error" || it.status === "toobig") && it.error && <p className="text-xs text-red-600">{it.error}</p>}
+              {(it.status === "error" || it.status === "toobig") && it.error && <p className="text-xs text-red-600">{t(it.error)}</p>}
               {it.note && it.status !== "toobig" && <p className="text-xs text-muted">{it.note}</p>}
             </li>
           ))}
@@ -220,7 +227,7 @@ export function UploadForm({
       <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <AField label="Хавтас">
           <ASelect name="folder_id" defaultValue={defaultFolder ?? ""} disabled={busy}>
-            <option value="">Хавтасгүй</option>
+            <option value="">{t("Хавтасгүй")}</option>
             {folders.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
@@ -229,21 +236,21 @@ export function UploadForm({
           </ASelect>
         </AField>
         <AField label="Төсөл">
-          <AInput name="project" maxLength={120} placeholder="Заавал биш" disabled={busy} />
+          <AInput name="project" maxLength={120} placeholder={t("Заавал биш")} disabled={busy} />
         </AField>
         <AField label="Даалгавар">
           <ASelect name="task_id" defaultValue={defaultTask ?? ""} disabled={busy}>
-            <option value="">Холбохгүй</option>
-            {tasks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+            <option value="">{t("Холбохгүй")}</option>
+            {tasks.map((task) => (
+              <option key={task.id} value={task.id}>
+                {task.label}
               </option>
             ))}
           </ASelect>
         </AField>
         <AField label="Ажлын бүртгэл">
           <ASelect name="work_log_id" defaultValue="" disabled={busy}>
-            <option value="">Холбохгүй</option>
+            <option value="">{t("Холбохгүй")}</option>
             {logs.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.label}
@@ -255,11 +262,11 @@ export function UploadForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || pending === 0} aria-busy={busy} className={btn.primary}>
-          {busy ? "Байршуулж байна…" : pending ? `Байршуулах (${pending})` : "Байршуулах"}
+          {busy ? t("Байршуулж байна…") : pending ? `${t("Байршуулах")} (${pending})` : t("Байршуулах")}
         </button>
         {items.length > 0 && !busy && (
           <button type="button" onClick={() => (setItems([]), setMessage(null))} className={btn.link}>
-            Жагсаалт цэвэрлэх
+            {t("Жагсаалт цэвэрлэх")}
           </button>
         )}
       </div>
@@ -273,14 +280,14 @@ export function UploadForm({
   );
 }
 
-function StatusChip({ it }: { it: Item }) {
+function StatusChip({ it, t }: { it: Item; t: (s: string) => string }) {
   const map: Record<Status, [string, string]> = {
-    ready: ["Бэлэн", "bg-track text-body"],
-    duplicate: ["Давхардсан", "bg-amber-100 text-amber-800"],
-    toobig: ["Боломжгүй", "bg-red-50 text-red-700"],
+    ready: [t("Бэлэн"), "bg-track text-body"],
+    duplicate: [t("Давхардсан"), "bg-amber-100 text-amber-800"],
+    toobig: [t("Боломжгүй"), "bg-red-50 text-red-700"],
     uploading: [`${it.progress}%`, "bg-lilac text-brand"],
-    done: ["✓ Байршсан", "bg-mint text-leaf"],
-    error: ["Алдаа", "bg-red-50 text-red-700"],
+    done: [`✓ ${t("Байршсан")}`, "bg-mint text-leaf"],
+    error: [t("Алдаа"), "bg-red-50 text-red-700"],
   };
   const [label, cls] = map[it.status];
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>;

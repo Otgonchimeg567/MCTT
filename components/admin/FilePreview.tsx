@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 type Kind = "pdf" | "image" | null;
 
@@ -13,6 +14,7 @@ function kindOf(name: string, mime: string | null): Kind {
 
 /** File name link: PDFs and images open in a modal preview; anything else downloads as before. */
 export function FilePreview({ id, name, mime, base = "/admin/files" }: { id: string; name: string; mime: string | null; base?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const kind = kindOf(name, mime);
   const download = `${base}/${id}/download`;
@@ -55,12 +57,12 @@ export function FilePreview({ id, name, mime, base = "/admin/files" }: { id: str
           <div className="mx-auto flex w-full max-w-5xl items-center gap-3 pb-3 text-white" onClick={(e) => e.stopPropagation()}>
             <p className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</p>
             <a href={inline} target="_blank" rel="noopener" className="rounded-full border border-white/30 px-3 py-1.5 text-xs font-semibold hover:bg-white/10">
-              Шинэ цонхонд ↗
+              {t("Шинэ цонхонд")} ↗
             </a>
             <a href={download} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-white/90">
-              Татах
+              {t("Татах")}
             </a>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Хаах" className="rounded-full px-2 text-2xl leading-none hover:bg-white/10">
+            <button type="button" onClick={() => setOpen(false)} aria-label={t("Хаах")} className="rounded-full px-2 text-2xl leading-none hover:bg-white/10">
               ×
             </button>
           </div>

@@ -15,6 +15,7 @@ import { AField, AInput, ASelect, Badge, Card, EmptyState, FilterBar, PageHeader
 import { ActionForm, AutoSubmitSelect, SubmitButton } from "@/components/admin/forms";
 import { TaskFields } from "@/components/admin/TaskFields";
 import { createTask, setTaskStatus } from "./actions";
+import { getT } from "@/lib/i18n/server";
 
 type SP = Promise<{ q?: string; status?: string; emp?: string; overdue?: string; mine?: string }>;
 
@@ -35,6 +36,7 @@ const priorityRank: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
 export default async function TasksPage({ searchParams }: { searchParams: SP }) {
   const me = await requireMe();
+  const t = await getT();
   const sp = await searchParams;
   const today = todayISO();
   const canCreate = me.role !== "employee";
@@ -77,7 +79,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
               sp.status === s ? "border-brand bg-lilac text-brand" : "border-line bg-white text-body hover:border-brand/30"
             }`}
           >
-            {taskStatusLabels[s]} <span className="text-muted">{n}</span>
+            {t(taskStatusLabels[s])} <span className="text-muted">{n}</span>
           </Link>
         ))}
         <Link
@@ -86,7 +88,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
             sp.overdue ? "border-red-300 bg-red-50 text-red-700" : "border-line bg-white text-body hover:border-red-200"
           }`}
         >
-          Хугацаа хэтэрсэн
+          {t("Хугацаа хэтэрсэн")}
         </Link>
       </div>
 
@@ -94,14 +96,14 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
         <div className="min-w-0">
           <FilterBar resetHref="/admin/tasks">
             <AField label="Хайх">
-              <AInput name="q" defaultValue={sp.q} placeholder="Нэр, тайлбар" />
+              <AInput name="q" defaultValue={sp.q} placeholder={t("Нэр, тайлбар")} />
             </AField>
             <AField label="Төлөв">
               <ASelect name="status" defaultValue={sp.status ?? ""}>
-                <option value="">Бүгд</option>
+                <option value="">{t("Бүгд")}</option>
                 {statusOptions.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
               </ASelect>
@@ -109,7 +111,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
             {me.role !== "employee" && (
               <AField label="Хариуцагч">
                 <ASelect name="emp" defaultValue={sp.emp ?? ""}>
-                  <option value="">Бүгд</option>
+                  <option value="">{t("Бүгд")}</option>
                   {team.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.fullName}
@@ -120,7 +122,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
             )}
           </FilterBar>
 
-          <Card title={`${rows.length} даалгавар`}>
+          <Card title={t("{n} даалгавар", { n: rows.length })}>
             {rows.length === 0 ? (
               <EmptyState
                 title="Даалгавар алга"
@@ -138,31 +140,31 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((t) => {
-                    const overdue = !!t.due_date && t.due_date < today && t.status !== "done";
+                  {rows.map((task) => {
+                    const overdue = !!task.due_date && task.due_date < today && task.status !== "done";
                     return (
-                      <tr key={t.id}>
+                      <tr key={task.id}>
                         <Td>
-                          <Link href={`/admin/tasks/${t.id}`} className="font-semibold text-ink hover:text-brand">
-                            {t.title}
+                          <Link href={`/admin/tasks/${task.id}`} className="font-semibold text-ink hover:text-brand">
+                            {task.title}
                           </Link>
-                          {t.description && <p className="line-clamp-1 text-xs text-muted">{t.description}</p>}
+                          {task.description && <p className="line-clamp-1 text-xs text-muted">{task.description}</p>}
                         </Td>
-                        <Td className="whitespace-nowrap">{t.assignee_id ? names.get(t.assignee_id) ?? "—" : <span className="text-faint">Оноогоогүй</span>}</Td>
+                        <Td className="whitespace-nowrap">{task.assignee_id ? names.get(task.assignee_id) ?? "—" : <span className="text-faint">{t("Оноогоогүй")}</span>}</Td>
                         <Td className="whitespace-nowrap">
-                          <span className={overdue ? "font-semibold text-red-600" : ""}>{fmtDate(t.due_date)}</span>
-                          {overdue && <p className="text-xs text-red-600">Хугацаа хэтэрсэн</p>}
+                          <span className={overdue ? "font-semibold text-red-600" : ""}>{fmtDate(task.due_date)}</span>
+                          {overdue && <p className="text-xs text-red-600">{t("Хугацаа хэтэрсэн")}</p>}
                         </Td>
                         <Td>
-                          <Badge tone={priorityTone[t.priority]}>{priorityLabels[t.priority]}</Badge>
+                          <Badge tone={priorityTone[task.priority]}>{priorityLabels[task.priority]}</Badge>
                         </Td>
                         <Td className="w-[150px]">
                           <AutoSubmitSelect
                             action={setTaskStatus}
-                            hidden={{ id: t.id }}
+                            hidden={{ id: task.id }}
                             name="status"
-                            label={`${t.title} — төлөв`}
-                            defaultValue={t.status}
+                            label={`${task.title} — ${t("төлөв")}`}
+                            defaultValue={task.status}
                             options={statusOptions}
                           />
                         </Td>

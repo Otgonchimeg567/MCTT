@@ -6,6 +6,7 @@ import { finishDocUpload, prepareDocUpload } from "@/app/admin/(app)/employees/h
 import { docCategories, docCategoryHints, docCategoryLabels, type DocCategory } from "@/lib/hr/labels";
 import { ACCEPT_ATTR, LARGE_PDF_BYTES, compressImage, extOf, uploadProblem } from "@/lib/storage/limits";
 import { AField, AInput, ASelect, btn } from "./ui";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 const fmtMB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
@@ -27,6 +28,7 @@ function send(url: string, file: File, onProgress: (pct: number) => void): Promi
 }
 
 export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: string; defaultCategory?: DocCategory }) {
+  const t = useT();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
@@ -38,10 +40,10 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const picked = fd.get("file");
-    if (!(picked instanceof File) || picked.size === 0) return setMessage({ ok: false, text: "Файлаа сонгоно уу." });
+    if (!(picked instanceof File) || picked.size === 0) return setMessage({ ok: false, text: t("Файлаа сонгоно уу.") });
     const file = await compressImage(picked); // phone photos of documents: 4–8 MB → ~0.5 MB
     const problem = uploadProblem(file.name, file.size);
-    if (problem) return setMessage({ ok: false, text: problem });
+    if (problem) return setMessage({ ok: false, text: t(problem) });
     const s = (k: string) => String(fd.get(k) ?? "").trim() || null;
 
     setBusy(true);
@@ -60,21 +62,24 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
         validUntil: s("valid_until"),
         note: s("note"),
       });
-      if (!prep.ok) return setMessage({ ok: false, text: prep.message });
+      if (!prep.ok) return setMessage({ ok: false, text: t(prep.message) });
 
       const uploaded = await send(prep.signedUrl, file, setProgress);
       await finishDocUpload(prep.id, employeeId, uploaded);
-      if (!uploaded) return setMessage({ ok: false, text: "Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу." });
+      if (!uploaded) return setMessage({ ok: false, text: t("Файл илгээхэд алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу.") });
 
       formRef.current?.reset();
       const tips = [
-        file !== picked ? `зургийг ${fmtMB(picked.size)} → ${fmtMB(file.size)} болгож шахлаа` : "",
-        extOf(file.name) === "pdf" && file.size > LARGE_PDF_BYTES ? "том PDF — дараа нь 200–300 dpi, хар-цагаанаар скан хийвэл 5–10 дахин бага зай эзэлнэ" : "",
+        file !== picked ? t("зургийг {from} → {to} болгож шахлаа", { from: fmtMB(picked.size), to: fmtMB(file.size) }) : "",
+        extOf(file.name) === "pdf" && file.size > LARGE_PDF_BYTES ? t("том PDF — дараа нь 200–300 dpi, хар-цагаанаар скан хийвэл 5–10 дахин бага зай эзэлнэ") : "",
       ].filter(Boolean);
-      setMessage({ ok: true, text: `"${file.name}" — ${docCategoryLabels[category]} хавтсанд нэмэгдлээ.${tips.length ? ` (${tips.join("; ")})` : ""}` });
+      setMessage({
+        ok: true,
+        text: t("\"{name}\" — {folder} хавтсанд нэмэгдлээ.", { name: file.name, folder: t(docCategoryLabels[category]) }) + (tips.length ? ` (${tips.join("; ")})` : ""),
+      });
       router.refresh();
     } catch {
-      setMessage({ ok: false, text: "Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу." });
+      setMessage({ ok: false, text: t("Алдаа гарлаа. Хуудсаа сэргээгээд дахин оролдоно уу.") });
     } finally {
       setBusy(false);
     }
@@ -88,13 +93,13 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
         <ASelect name="category" value={category} onChange={(e) => setCategory(e.target.value as DocCategory)} disabled={busy}>
           {docCategories.map((c) => (
             <option key={c} value={c}>
-              {docCategoryLabels[c]}
+              {t(docCategoryLabels[c])}
             </option>
           ))}
         </ASelect>
       </AField>
       <AField label="Гарчиг" className="xl:col-span-2">
-        <AInput name="title" maxLength={200} placeholder={category === "order" ? "Ажилд томилох тушаал" : "Хоосон бол файлын нэрээр"} disabled={busy} />
+        <AInput name="title" maxLength={200} placeholder={category === "order" ? t("Ажилд томилох тушаал") : t("Хоосон бол файлын нэрээр")} disabled={busy} />
       </AField>
       <AField label={category === "order" ? "Тушаалын дугаар" : "Дугаар"}>
         <AInput name="doc_number" maxLength={60} placeholder={category === "order" ? "Б/23" : "HR-2026/041"} disabled={busy} />
@@ -117,7 +122,7 @@ export function HrDocUploadForm({ employeeId, defaultCategory }: { employeeId: s
       </AField>
       <div className="flex flex-col justify-end">
         <button type="submit" disabled={busy} aria-busy={busy} className={btn.primary}>
-          {busy ? `Байршуулж байна… ${progress}%` : "Хавтсанд нэмэх"}
+          {busy ? `${t("Байршуулж байна…")} ${progress}%` : t("Хавтсанд нэмэх")}
         </button>
       </div>
 

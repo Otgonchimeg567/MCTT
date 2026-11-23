@@ -7,6 +7,7 @@ import { requireMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError, fail, field, ok, optional, type ActionState } from "@/lib/work/action";
 import { uploadProblem } from "@/lib/storage/limits";
+import { getT } from "@/lib/i18n/server";
 
 const BUCKET = "work-files";
 
@@ -138,7 +139,11 @@ export async function moveFiles(ids: string[], folderId: string | null): Promise
   if (error) return { ok: false, message: dbError(error) };
   revalidatePath("/admin/files");
   const n = data?.length ?? 0;
-  return { ok: n > 0, message: n === list.length ? `${n} файл зөөгдлөө.` : `${list.length}-аас ${n} файл зөөгдлөө (бусдад нь эрх байхгүй).` };
+  const t = await getT();
+  return {
+    ok: n > 0,
+    message: n === list.length ? t("{n} файл зөөгдлөө.", { n }) : t("{total}-аас {n} файл зөөгдлөө (бусдад нь эрх байхгүй).", { total: list.length, n }),
+  };
 }
 
 export async function deleteFiles(ids: string[]): Promise<BulkResult> {
@@ -155,7 +160,11 @@ export async function deleteFiles(ids: string[]): Promise<BulkResult> {
     if (!error) n++;
   }
   revalidatePath("/admin/files");
-  return { ok: n > 0, message: n === list.length ? `${n} файл устгагдлаа.` : `${list.length}-аас ${n} файл устгагдлаа (бусдад нь эрх байхгүй).` };
+  const t = await getT();
+  return {
+    ok: n > 0,
+    message: n === list.length ? t("{n} файл устгагдлаа.", { n }) : t("{total}-аас {n} файл устгагдлаа (бусдад нь эрх байхгүй).", { total: list.length, n }),
+  };
 }
 
 /** Short-lived signed links for a browser-side ZIP. */

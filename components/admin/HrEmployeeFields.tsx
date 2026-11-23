@@ -1,21 +1,23 @@
 import type { Department } from "@/lib/work/queries";
 import type { Employee } from "@/lib/hr/queries";
 import { employeeStatusLabels, employmentTypeLabels, type EmployeeStatus, type EmploymentType } from "@/lib/hr/labels";
+import { getT } from "@/lib/i18n/server";
 import { AField, AInput, ASelect, ATextarea } from "./ui";
 
 /** Personal-file fields shared by the "add" and "edit" forms. `compact` shows only what's needed to start a file. */
-export function HrEmployeeFields({ departments, employee, compact = false }: { departments: Department[]; employee?: Employee; compact?: boolean }) {
+export async function HrEmployeeFields({ departments, employee, compact = false }: { departments: Department[]; employee?: Employee; compact?: boolean }) {
+  const t = await getT();
   return (
     <>
       <AField label="Овог нэр">
-        <AInput name="full_name" required minLength={2} maxLength={120} defaultValue={employee?.fullName} placeholder="Батбаярын Болд" />
+        <AInput name="full_name" required minLength={2} maxLength={120} defaultValue={employee?.fullName} placeholder={t("Батбаярын Болд")} />
       </AField>
       <AField label="Албан тушаал">
-        <AInput name="position" maxLength={120} defaultValue={employee?.position ?? ""} placeholder="Бутлагч оператор" />
+        <AInput name="position" maxLength={120} defaultValue={employee?.position ?? ""} placeholder={t("Бутлагч оператор")} />
       </AField>
       <AField label="Хэлтэс">
         <ASelect name="department_id" defaultValue={employee?.departmentId ?? ""}>
-          <option value="">Хэлтэсгүй</option>
+          <option value="">{t("Хэлтэсгүй")}</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -28,9 +30,9 @@ export function HrEmployeeFields({ departments, employee, compact = false }: { d
       </AField>
       <AField label="Ажлын төрөл">
         <ASelect name="employment_type" defaultValue={employee?.employmentType ?? "permanent"}>
-          {(Object.keys(employmentTypeLabels) as EmploymentType[]).map((t) => (
-            <option key={t} value={t}>
-              {employmentTypeLabels[t]}
+          {(Object.keys(employmentTypeLabels) as EmploymentType[]).map((type) => (
+            <option key={type} value={type}>
+              {t(employmentTypeLabels[type])}
             </option>
           ))}
         </ASelect>
@@ -51,13 +53,13 @@ export function HrEmployeeFields({ departments, employee, compact = false }: { d
             <AInput name="contact_email" type="email" maxLength={160} defaultValue={employee?.contactEmail ?? ""} />
           </AField>
           <AField label="Яаралтай үед холбоо барих">
-            <AInput name="emergency_contact" maxLength={200} defaultValue={employee?.emergencyContact ?? ""} placeholder="Эхнэр — 9900 1122" />
+            <AInput name="emergency_contact" maxLength={200} defaultValue={employee?.emergencyContact ?? ""} placeholder={t("Эхнэр — 9900 1122")} />
           </AField>
           <AField label="Төлөв">
             <ASelect name="status" defaultValue={employee?.status ?? "active"}>
               {(Object.keys(employeeStatusLabels) as EmployeeStatus[]).map((s) => (
                 <option key={s} value={s}>
-                  {employeeStatusLabels[s]}
+                  {t(employeeStatusLabels[s])}
                 </option>
               ))}
             </ASelect>

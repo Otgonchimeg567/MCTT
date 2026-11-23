@@ -9,9 +9,11 @@ import { Badge, Card, EmptyState, PageHeader, btn } from "@/components/admin/ui"
 import { ActionForm, AutoSubmitSelect, SubmitButton } from "@/components/admin/forms";
 import { TaskFields, type TaskValues } from "@/components/admin/TaskFields";
 import { deleteTask, setTaskStatus, updateTask } from "../actions";
+import { getT } from "@/lib/i18n/server";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireMe();
+  const t = await getT();
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: task }, { data: files }] = await Promise.all([
@@ -31,10 +33,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader
         title={task.title}
-        description={`Үүсгэсэн: ${names.get(task.created_by) ?? "—"} · ${fmtDateTime(task.created_at)}`}
+        description={`${t("Үүсгэсэн")}: ${names.get(task.created_by) ?? "—"} · ${fmtDateTime(task.created_at)}`}
         actions={
           <Link href="/admin/tasks" className={btn.outline}>
-            ← Жагсаалт
+            ← {t("Жагсаалт")}
           </Link>
         }
       />
@@ -54,25 +56,25 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <Card title="Дэлгэрэнгүй">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div className="col-span-full">
-                <dt className="text-muted">Тайлбар</dt>
+                <dt className="text-muted">{t("Тайлбар")}</dt>
                 <dd className="pt-1 whitespace-pre-wrap text-ink">{task.description || "—"}</dd>
               </div>
               <div>
-                <dt className="text-muted">Хариуцагч</dt>
-                <dd className="pt-1 font-semibold text-ink">{task.assignee_id ? names.get(task.assignee_id) ?? "—" : "Оноогоогүй"}</dd>
+                <dt className="text-muted">{t("Хариуцагч")}</dt>
+                <dd className="pt-1 font-semibold text-ink">{task.assignee_id ? names.get(task.assignee_id) ?? "—" : t("Оноогоогүй")}</dd>
               </div>
               <div>
-                <dt className="text-muted">Эрэмбэ</dt>
+                <dt className="text-muted">{t("Эрэмбэ")}</dt>
                 <dd className="pt-1">
                   <Badge tone={priorityTone[task.priority]}>{priorityLabels[task.priority]}</Badge>
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">Эхлэх</dt>
+                <dt className="text-muted">{t("Эхлэх")}</dt>
                 <dd className="pt-1 text-ink">{fmtDate(task.start_date)}</dd>
               </div>
               <div>
-                <dt className="text-muted">Дуусах</dt>
+                <dt className="text-muted">{t("Дуусах")}</dt>
                 <dd className="pt-1 text-ink">{fmtDate(task.due_date)}</dd>
               </div>
             </dl>
@@ -81,7 +83,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
 
         <div className="flex flex-col gap-6">
           <Card title="Явц" actions={<Badge tone={taskStatusTone[task.status]}>{taskStatusLabels[task.status]}</Badge>}>
-            <p className="pb-2 text-sm text-muted">Төлөвийг сонгоход шууд хадгалагдана.</p>
+            <p className="pb-2 text-sm text-muted">{t("Төлөвийг сонгоход шууд хадгалагдана.")}</p>
             <AutoSubmitSelect
               action={setTaskStatus}
               hidden={{ id: task.id }}
@@ -92,7 +94,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             />
           </Card>
 
-          <Card title="Холбоотой файл" actions={<Link href={`/admin/files?task=${task.id}`} className={btn.link}>+ Файл</Link>}>
+          <Card title="Холбоотой файл" actions={<Link href={`/admin/files?task=${task.id}`} className={btn.link}>+ {t("Файл")}</Link>}>
             {!files?.length ? (
               <EmptyState title="Файл алга" />
             ) : (

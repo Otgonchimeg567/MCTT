@@ -8,6 +8,7 @@ import { AField, AInput, ASelect, Badge, Card, EmptyState, FilterBar, PageHeader
 import { ActionForm, SubmitButton } from "@/components/admin/forms";
 import { WorkLogFields } from "@/components/admin/WorkLogFields";
 import { createWorkLog, deleteWorkLog } from "./actions";
+import { getT } from "@/lib/i18n/server";
 
 type SP = Promise<{ from?: string; to?: string; emp?: string; status?: string; q?: string }>;
 
@@ -24,6 +25,8 @@ type Row = {
 
 export default async function WorkLogsPage({ searchParams }: { searchParams: SP }) {
   const me = await requireMe();
+  const t = await getT();
+  const fmtH = (n: number) => fmtHours(n, t("ц"));
   const sp = await searchParams;
   const today = todayISO();
   const from = sp.from && isISODate(sp.from) ? sp.from : addDays(today, -13);
@@ -72,7 +75,7 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: SP 
             {me.role !== "employee" && (
               <AField label="Ажилтан">
                 <ASelect name="emp" defaultValue={sp.emp ?? ""}>
-                  <option value="">Бүгд</option>
+                  <option value="">{t("Бүгд")}</option>
                   {team.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.fullName}
@@ -83,20 +86,20 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: SP 
             )}
             <AField label="Төлөв">
               <ASelect name="status" defaultValue={sp.status ?? ""}>
-                <option value="">Бүгд</option>
+                <option value="">{t("Бүгд")}</option>
                 {Object.entries(logStatusLabels).map(([v, l]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(l)}
                   </option>
                 ))}
               </ASelect>
             </AField>
             <AField label="Хайх">
-              <AInput name="q" defaultValue={sp.q} placeholder="Ажлын нэр, тайлбар" />
+              <AInput name="q" defaultValue={sp.q} placeholder={t("Ажлын нэр, тайлбар")} />
             </AField>
           </FilterBar>
 
-          <Card title={`${data.length} бүртгэл · ${fmtHours(total)}`}>
+          <Card title={`${t("{n} бүртгэл", { n: data.length })} · ${fmtH(total)}`}>
             {data.length === 0 ? (
               <EmptyState title="Бүртгэл алга" description="Энэ хугацаанд бүртгэл олдсонгүй. Шүүлтүүрээ өөрчлөх эсвэл шинэ бүртгэл нэмнэ үү." />
             ) : (
@@ -119,9 +122,13 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: SP 
                       <Td>
                         <p className="font-semibold text-ink">{r.title}</p>
                         {r.description && <p className="line-clamp-2 text-xs text-muted">{r.description}</p>}
-                        {r.note && <p className="pt-0.5 text-xs text-faint">Тайлбар: {r.note}</p>}
+                        {r.note && (
+                          <p className="pt-0.5 text-xs text-faint">
+                            {t("Тайлбар")}: {r.note}
+                          </p>
+                        )}
                       </Td>
-                      <Td className="whitespace-nowrap">{fmtHours(Number(r.hours))}</Td>
+                      <Td className="whitespace-nowrap">{fmtH(Number(r.hours))}</Td>
                       <Td>
                         <Badge tone={logStatusTone[r.status]}>{logStatusLabels[r.status]}</Badge>
                       </Td>
@@ -129,7 +136,7 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: SP 
                         {canEdit(r) && (
                           <span className="inline-flex items-center gap-3">
                             <Link href={`/admin/work-logs/${r.id}`} className={btn.link}>
-                              Засах
+                              {t("Засах")}
                             </Link>
                             <ActionForm action={deleteWorkLog} confirm="Энэ бүртгэлийг устгах уу?">
                               <input type="hidden" name="id" value={r.id} />

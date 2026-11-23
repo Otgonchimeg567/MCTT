@@ -7,9 +7,11 @@ import { Card, Notice, PageHeader, btn } from "@/components/admin/ui";
 import { ActionForm, SubmitButton } from "@/components/admin/forms";
 import { WorkLogFields, type WorkLogValues } from "@/components/admin/WorkLogFields";
 import { deleteWorkLog, updateWorkLog } from "../actions";
+import { getT } from "@/lib/i18n/server";
 
 export default async function WorkLogEditPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireMe();
+  const t = await getT();
   const { id } = await params;
   const supabase = await createClient();
   const { data: log } = await supabase
@@ -26,7 +28,7 @@ export default async function WorkLogEditPage({ params }: { params: Promise<{ id
         title="Бүртгэл засах"
         actions={
           <Link href="/admin/work-logs" className={btn.outline}>
-            ← Жагсаалт
+            ← {t("Жагсаалт")}
           </Link>
         }
       />

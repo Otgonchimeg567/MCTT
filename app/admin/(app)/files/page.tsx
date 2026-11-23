@@ -11,6 +11,7 @@ import { FileBulkBar } from "@/components/admin/FileBulkBar";
 import { StorageMeter } from "@/components/admin/StorageMeter";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { createFolder, deleteFile, deleteFolder, renameFolder, updateFile } from "./actions";
+import { getT } from "@/lib/i18n/server";
 
 type SP = Promise<{ q?: string; folder?: string; task?: string; owner?: string; edit?: string }>;
 
@@ -28,14 +29,15 @@ type FileRow = {
 };
 type Folder = { id: string; name: string; created_by: string };
 
-function typeLabel(mime: string | null, name: string) {
+function typeLabel(mime: string | null, name: string, fallback: string) {
   const ext = name.includes(".") ? name.split(".").pop()!.toUpperCase() : "";
   if (ext && ext.length <= 5) return ext;
-  return mime?.split("/")[1]?.toUpperCase().slice(0, 5) ?? "ФАЙЛ";
+  return mime?.split("/")[1]?.toUpperCase().slice(0, 5) ?? fallback;
 }
 
 export default async function FilesPage({ searchParams }: { searchParams: SP }) {
   const me = await requireMe();
+  const t = await getT();
   const sp = await searchParams;
   const supabase = await createClient();
 
@@ -70,7 +72,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
   const folderName = new Map(folders.map((f) => [f.id, f.name]));
   const taskIds = [...new Set(files.map((f) => f.task_id).filter(Boolean))] as string[];
   const { data: linkedTasks } = taskIds.length ? await supabase.from("tasks").select("id, title").in("id", taskIds) : { data: [] };
-  const taskTitle = new Map((linkedTasks ?? []).map((t) => [t.id as string, t.title as string]));
+  const taskTitle = new Map((linkedTasks ?? []).map((x) => [x.id as string, x.title as string]));
   const owners = await getNames(files.map((f) => f.owner_id));
 
   const current = sp.folder && sp.folder !== "none" ? folders.find((f) => f.id === sp.folder) : undefined;
@@ -86,7 +88,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
         <aside className="flex flex-col gap-4">
           <Card title="Хавтас">
             <nav className="-mx-2 flex flex-col gap-0.5">
-              {[{ id: "", name: "Бүх файл" }, { id: "none", name: "Хавтасгүй" }, ...folders].map((f) => {
+              {[{ id: "", name: t("Бүх файл") }, { id: "none", name: t("Хавтасгүй") }, ...folders].map((f) => {
                 const active = (sp.folder ?? "") === f.id;
                 return (
                   <Link
@@ -105,8 +107,8 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
               })}
             </nav>
             <ActionForm action={createFolder} resetOnSuccess className="mt-4 flex flex-col gap-2 border-t border-line-soft pt-4">
-              <AInput name="name" required maxLength={120} placeholder="Шинэ хавтасны нэр" aria-label="Шинэ хавтасны нэр" />
-              <SubmitButton variant="outline">+ Хавтас</SubmitButton>
+              <AInput name="name" required maxLength={120} placeholder={t("Шинэ хавтасны нэр")} aria-label={t("Шинэ хавтасны нэр")} />
+              <SubmitButton variant="outline">+ {t("Хавтас")}</SubmitButton>
             </ActionForm>
           </Card>
 
@@ -114,7 +116,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
             <Card title="Хавтас засах">
               <ActionForm action={renameFolder} className="flex flex-col gap-2">
                 <input type="hidden" name="id" value={current.id} />
-                <AInput name="name" required maxLength={120} defaultValue={current.name} aria-label="Хавтасны нэр" />
+                <AInput name="name" required maxLength={120} defaultValue={current.name} aria-label={t("Хавтасны нэр")} />
                 <SubmitButton variant="outline">Нэр солих</SubmitButton>
               </ActionForm>
               <ActionForm action={deleteFolder} confirm="Хавтсыг устгах уу? Доторх файлууд устахгүй, хавтасгүй болно." className="mt-3">
@@ -130,7 +132,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
           <Card title="Файл байршуулах">
             <UploadForm
               folders={folders.map((f) => ({ id: f.id, label: f.name }))}
-              tasks={tasks.map((t) => ({ id: t.id as string, label: t.title as string }))}
+              tasks={tasks.map((x) => ({ id: x.id as string, label: x.title as string }))}
               logs={logs.map((l) => ({ id: l.id as string, label: `${fmtDate(l.log_date as string)} — ${l.title}` }))}
               defaultFolder={current?.id}
               defaultTask={sp.task}
@@ -141,12 +143,12 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
             <FilterBar resetHref={folderHref(sp.folder)}>
               {sp.folder && <input type="hidden" name="folder" value={sp.folder} />}
               <AField label="Хайх">
-                <AInput name="q" defaultValue={sp.q} placeholder="Файлын нэр, төсөл" />
+                <AInput name="q" defaultValue={sp.q} placeholder={t("Файлын нэр, төсөл")} />
               </AField>
               {me.role !== "employee" && (
                 <AField label="Оруулсан хүн">
                   <ASelect name="owner" defaultValue={sp.owner ?? ""}>
-                    <option value="">Бүгд</option>
+                    <option value="">{t("Бүгд")}</option>
                     {team.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.fullName}
@@ -158,7 +160,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
             </FilterBar>
 
             <FileBulkBar folders={folders.map((f) => ({ id: f.id, label: f.name }))} />
-            <Card title={`${current ? current.name : sp.folder === "none" ? "Хавтасгүй" : "Бүх файл"} · ${files.length}`}>
+            <Card title={`${current ? current.name : sp.folder === "none" ? t("Хавтасгүй") : t("Бүх файл")} · ${files.length}`}>
               {files.length === 0 ? (
                 <EmptyState title="Файл алга" description="Дээрх формоор файл байршуулна уу." />
               ) : (
@@ -166,7 +168,7 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                   <thead>
                     <tr>
                       <Th className="w-10">
-                        <input type="checkbox" data-bulk-all aria-label="Бүгдийг сонгох" className="size-4 accent-[#2e9bd9]" />
+                        <input type="checkbox" data-bulk-all aria-label={t("Бүгдийг сонгох")} className="size-4 accent-[#2e9bd9]" />
                       </Th>
                       <Th>Нэр</Th>
                       <Th>Төрөл / хэмжээ</Th>
@@ -179,38 +181,38 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                     {files.map((f) => (
                       <tr key={f.id} className="has-[input[data-bulk]:checked]:bg-lilac/60">
                         <Td className="w-10">
-                          <input type="checkbox" data-bulk value={f.id} aria-label={`${f.name} сонгох`} className="size-4 accent-[#2e9bd9]" />
+                          <input type="checkbox" data-bulk value={f.id} aria-label={t("{name} сонгох", { name: f.name })} className="size-4 accent-[#2e9bd9]" />
                         </Td>
                         <Td>
                           {sp.edit === f.id && canManageFile(f) ? (
                             <ActionForm action={updateFile} className="flex min-w-[260px] flex-col gap-2">
                               <input type="hidden" name="id" value={f.id} />
-                              <AInput name="name" required maxLength={255} defaultValue={f.name} aria-label="Файлын нэр" />
-                              <ASelect name="folder_id" defaultValue={f.folder_id ?? ""} aria-label="Хавтас">
-                                <option value="">Хавтасгүй</option>
+                              <AInput name="name" required maxLength={255} defaultValue={f.name} aria-label={t("Файлын нэр")} />
+                              <ASelect name="folder_id" defaultValue={f.folder_id ?? ""} aria-label={t("Хавтас")}>
+                                <option value="">{t("Хавтасгүй")}</option>
                                 {folders.map((x) => (
                                   <option key={x.id} value={x.id}>
                                     {x.name}
                                   </option>
                                 ))}
                               </ASelect>
-                              <AInput name="project" maxLength={120} defaultValue={f.project ?? ""} placeholder="Төсөл" aria-label="Төсөл" />
+                              <AInput name="project" maxLength={120} defaultValue={f.project ?? ""} placeholder={t("Төсөл")} aria-label={t("Төсөл")} />
                               <span className="flex gap-2">
                                 <SubmitButton>Хадгалах</SubmitButton>
                                 <Link href={folderHref(sp.folder)} className={btn.outline}>
-                                  Болих
+                                  {t("Болих")}
                                 </Link>
                               </span>
                             </ActionForm>
                           ) : (
                             <>
                               <FilePreview id={f.id} name={f.name} mime={f.mime_type} />
-                              <p className="text-xs text-muted">{f.folder_id ? folderName.get(f.folder_id) : "Хавтасгүй"}</p>
+                              <p className="text-xs text-muted">{f.folder_id ? folderName.get(f.folder_id) : t("Хавтасгүй")}</p>
                             </>
                           )}
                         </Td>
                         <Td className="whitespace-nowrap">
-                          <span className="rounded bg-track px-1.5 py-0.5 text-[11px] font-bold text-body">{typeLabel(f.mime_type, f.name)}</span>
+                          <span className="rounded bg-track px-1.5 py-0.5 text-[11px] font-bold text-body">{typeLabel(f.mime_type, f.name, t("ФАЙЛ"))}</span>
                           <span className="ml-2 text-muted">{fmtBytes(Number(f.size_bytes))}</span>
                         </Td>
                         <Td className="whitespace-nowrap">
@@ -220,28 +222,28 @@ export default async function FilesPage({ searchParams }: { searchParams: SP }) 
                         <Td className="text-xs">
                           {f.task_id && (
                             <Link href={`/admin/tasks/${f.task_id}`} className="block text-brand hover:underline">
-                              Даалгавар: {taskTitle.get(f.task_id) ?? "—"}
+                              {t("Даалгавар")}: {taskTitle.get(f.task_id) ?? "—"}
                             </Link>
                           )}
                           {f.work_log_id && (
                             <Link href={`/admin/work-logs/${f.work_log_id}`} className="block text-brand hover:underline">
-                              Ажлын бүртгэл
+                              {t("Ажлын бүртгэл")}
                             </Link>
                           )}
-                          {f.project && <p className="text-muted">Төсөл: {f.project}</p>}
+                          {f.project && <p className="text-muted">{t("Төсөл")}: {f.project}</p>}
                           {!f.task_id && !f.work_log_id && !f.project && <span className="text-faint">—</span>}
                         </Td>
                         <Td className="text-right whitespace-nowrap">
                           <span className="inline-flex items-center gap-3">
                             <a href={`/admin/files/${f.id}/download`} className={btn.link}>
-                              Татах
+                              {t("Татах")}
                             </a>
                             {canManageFile(f) && sp.edit !== f.id && (
                               <>
                                 <Link href={`/admin/files?${new URLSearchParams({ ...(sp.folder ? { folder: sp.folder } : {}), edit: f.id })}`} className={btn.link}>
-                                  Засах
+                                  {t("Засах")}
                                 </Link>
-                                <ActionForm action={deleteFile} confirm={`"${f.name}" файлыг устгах уу?`}>
+                                <ActionForm action={deleteFile} confirm={t("\"{name}\" файлыг устгах уу?", { name: f.name })}>
                                   <input type="hidden" name="id" value={f.id} />
                                   <SubmitButton variant="danger" pendingText="…">
                                     Устгах

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { company } from "@/lib/content";
+import { Tr } from "@/components/i18n/Tr";
 
 type Size = "lg" | "md";
 
@@ -27,10 +28,12 @@ export function Logo({ size = "lg", muted = false, tone = "light" }: { size?: Si
         priority={size === "lg"}
       />
       <span className={dark ? "text-white" : muted ? "text-muted" : "text-ink"}>
-        <span className={`font-display font-extrabold whitespace-nowrap ${s.text}`}>{company.name}</span>
+        <span className={`font-display font-extrabold whitespace-nowrap ${s.text}`}>
+          <Tr>{company.name}</Tr>
+        </span>
       </span>
       <span className={`font-display font-extrabold whitespace-nowrap ${dark ? "text-lavender" : "text-brand"} ${s.text}`}>
-        {company.suffix}
+        <Tr>{company.suffix}</Tr>
       </span>
     </span>
   );

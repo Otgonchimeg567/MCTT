@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDb } from "@/lib/server/db";
 import { dbError, fail, field, ok, optional, type ActionState } from "@/lib/work/action";
 import { isRole } from "@/lib/work/labels";
+import { getT } from "@/lib/i18n/server";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -55,7 +56,8 @@ export async function createEmployee(_: ActionState, fd: FormData): Promise<Acti
   });
 
   revalidatePath("/admin/employees");
-  return ok(`${profile.full_name} нэмэгдлээ. Түр нууц үгийг ажилтанд найдвартай замаар хүргээрэй.`);
+  const t = await getT();
+  return ok(t("{name} нэмэгдлээ. Түр нууц үгийг ажилтанд найдвартай замаар хүргээрэй.", { name: profile.full_name }));
 }
 
 export async function updateEmployee(_: ActionState, fd: FormData): Promise<ActionState> {

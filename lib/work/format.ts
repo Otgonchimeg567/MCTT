@@ -23,6 +23,7 @@ export function fmtBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export const fmtHours = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} ц`;
+/** `unit` is the translated hour abbreviation: pass `t("ц")`. */
+export const fmtHours = (n: number, unit = "ц") => `${Number.isInteger(n) ? n : n.toFixed(1)} ${unit}`;
 
 export const isISODate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);

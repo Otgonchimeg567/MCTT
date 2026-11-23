@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
+import { useT } from "@/components/i18n/LocaleProvider";
 
 export type CarouselSlide = {
   title: string;
@@ -27,6 +28,7 @@ type Props = {
  * of the tallest one and the text remains in the HTML.
  */
 export function FeatureCarousel({ slides, label, interval = 6000 }: Props) {
+  const t = useT();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   // Unique per instance so two carousels on one page (e.g. /styleguide) don't share ids.
@@ -60,7 +62,7 @@ export function FeatureCarousel({ slides, label, interval = 6000 }: Props) {
           <span className="text-[15px] leading-[22px] text-ink">{pad(active + 1)}</span>
           <span className="text-[11px] leading-[16.5px] text-faint"> / {pad(slides.length)}</span>
         </p>
-        <div role="tablist" aria-label={`${label} — хэсэг сонгох`} className="-mr-1.5 flex">
+        <div role="tablist" aria-label={`${label} — ${t("хэсэг сонгох")}`} className="-mr-1.5 flex">
           {slides.map((slide, i) => {
             const isActive = i === active;
             return (

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dbError, fail, field, ok, optional, type ActionState } from "@/lib/work/action";
 import { uploadProblem } from "@/lib/storage/limits";
 import { isPeriodKind, periodStart, type PeriodKind } from "@/lib/reports/period";
+import { getT } from "@/lib/i18n/server";
 
 /** Report archive. Every write runs as the signed-in admin, so RLS also enforces "admin only". */
 
@@ -154,7 +155,7 @@ export async function createReportType(_: ActionState, fd: FormData): Promise<Ac
   const { error } = await supabase.from("report_types").insert({ name: name.slice(0, 120) });
   if (error) return fail(dbError(error));
   revalidate();
-  return ok(`«${name}» нэмэгдлээ.`);
+  return ok((await getT())("«{name}» нэмэгдлээ.", { name }));
 }
 
 export async function renameReportType(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -186,7 +187,7 @@ export async function deleteReportType(_: ActionState, fd: FormData): Promise<Ac
   const id = field(fd, "id");
   const supabase = await createClient();
   const { count } = await supabase.from("reports").select("id", { count: "exact", head: true }).eq("type_id", id);
-  if (count) return fail(`Энэ төрөлд ${count} тайлан байгаа тул устгах боломжгүй. Идэвхгүй болгоно уу.`);
+  if (count) return fail((await getT())("Энэ төрөлд {n} тайлан байгаа тул устгах боломжгүй. Идэвхгүй болгоно уу.", { n: count }));
   const { error } = await supabase.from("report_types").delete().eq("id", id);
   if (error) return fail(dbError(error));
   revalidate();

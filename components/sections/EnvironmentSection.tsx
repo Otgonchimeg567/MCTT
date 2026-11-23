@@ -1,10 +1,12 @@
-import { environment } from "@/lib/content";
+import { environment as environmentMn } from "@/lib/content";
+import { getT } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { BigStatCard } from "@/components/cards/BigStatCard";
 import { EnvTile } from "@/components/cards/EnvTile";
 
-export function EnvironmentSection() {
+export async function EnvironmentSection() {
+  const environment = (await getT()).obj(environmentMn);
   return (
     <section id="environment" className="scroll-mt-6 border-t border-line py-16 sm:py-24">
       <Container>

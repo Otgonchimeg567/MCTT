@@ -14,6 +14,7 @@ import { HrDocFolders } from "@/components/admin/HrDocFolders";
 import { HrDocUploadForm } from "@/components/admin/HrDocUploadForm";
 import { resetEmployeePassword, setEmployeeActive } from "../actions";
 import { createLoginForEmployee, deleteHrEmployee, setLoginRole, updateHrEmployee } from "../hr-actions";
+import { getT } from "@/lib/i18n/server";
 
 type Tab = "general" | "docs" | "work" | "login";
 const tabs: { id: Tab; label: string }[] = [
@@ -32,16 +33,17 @@ export default async function EmployeeFolderPage({
   searchParams: Promise<{ tab?: string; edit?: string; cat?: string }>;
 }) {
   const me = await requireMe(["admin"]);
+  const t = await getT();
   const { id } = await params;
   const sp = await searchParams;
-  const tab: Tab = tabs.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "docs";
+  const tab: Tab = tabs.some((x) => x.id === sp.tab) ? (sp.tab as Tab) : "docs";
 
   const [employee, docs, departments] = await Promise.all([getEmployee(id), getDocuments(id), getDepartments()]);
   if (!employee) notFound();
 
   const alerts = docs.filter((d) => expiryState(d.validUntil)).sort((a, b) => (a.validUntil! < b.validUntil! ? -1 : 1));
   const base = `/admin/employees/${id}`;
-  const subtitle = [employee.departmentName, employee.position, employee.hireDate && `${fmtDate(employee.hireDate)}-аас`, employmentTypeLabels[employee.employmentType]]
+  const subtitle = [employee.departmentName, employee.position, employee.hireDate && t("{date}-аас", { date: fmtDate(employee.hireDate) }), t(employmentTypeLabels[employee.employmentType])]
     .filter(Boolean)
     .join(" · ");
 
@@ -52,37 +54,37 @@ export default async function EmployeeFolderPage({
         description={subtitle}
         actions={
           <Link href="/admin/employees" className={btn.outline}>
-            ← Ажилтнууд
+            ← {t("Ажилтнууд")}
           </Link>
         }
       />
 
       <div className="-mt-3 flex flex-wrap items-center gap-2 pb-5">
         <Badge tone={employeeStatusTone[employee.status]}>{employeeStatusLabels[employee.status]}</Badge>
-        {employee.profileId ? <Badge tone="brand">✓ Нэвтрэх эрхтэй</Badge> : <Badge>Нэвтрэх эрхгүй</Badge>}
-        <Badge>{docs.length} бичиг баримт</Badge>
+        {employee.profileId ? <Badge tone="brand">✓ {t("Нэвтрэх эрхтэй")}</Badge> : <Badge>{t("Нэвтрэх эрхгүй")}</Badge>}
+        <Badge>{t("{n} бичиг баримт", { n: docs.length })}</Badge>
         {alerts.slice(0, 2).map((d) => {
           const days = daysUntil(d.validUntil!);
           return (
             <Badge key={d.id} tone={days < 0 ? "red" : "amber"}>
-              ⚠ {d.title}: {days < 0 ? "хугацаа дууссан" : `${days} хоногийн дараа дуусна`}
+              ⚠ {d.title}: {days < 0 ? t("хугацаа дууссан") : t("{n} хоногийн дараа дуусна", { n: days })}
             </Badge>
           );
         })}
       </div>
 
-      <nav aria-label="Хавтасны хэсгүүд" className="mb-6 flex gap-1 overflow-x-auto rounded-full border border-line bg-white p-1">
-        {tabs.map((t) => (
+      <nav aria-label={t("Хавтасны хэсгүүд")} className="mb-6 flex gap-1 overflow-x-auto rounded-full border border-line bg-white p-1">
+        {tabs.map((x) => (
           <Link
-            key={t.id}
-            href={`${base}?tab=${t.id}`}
-            aria-current={tab === t.id ? "page" : undefined}
+            key={x.id}
+            href={`${base}?tab=${x.id}`}
+            aria-current={tab === x.id ? "page" : undefined}
             className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition ${
-              tab === t.id ? "bg-brand-gradient text-white" : "text-body hover:bg-cream"
+              tab === x.id ? "bg-brand-gradient text-white" : "text-body hover:bg-cream"
             }`}
           >
-            {t.label}
-            {t.id === "docs" && <span className="ml-1.5 opacity-70">{docs.length}</span>}
+            {t(x.label)}
+            {x.id === "docs" && <span className="ml-1.5 opacity-70">{docs.length}</span>}
           </Link>
         ))}
       </nav>
@@ -99,8 +101,8 @@ export default async function EmployeeFolderPage({
             </ActionForm>
           </Card>
           <Card title="Хувийн хэрэг устгах">
-            <p className="pb-3 text-sm text-muted">Бүх бичиг баримт нь хамт устна. Нэвтрэх эрх (байгаа бол) устахгүй. Ажлаас гарсан бол устгахын оронд төлөвийг «Гарсан» болгохыг зөвлөж байна.</p>
-            <ActionForm action={deleteHrEmployee} confirm={`${employee.fullName}-ийн хувийн хэрэг, ${docs.length} бичиг баримтыг бүрмөсөн устгах уу?`}>
+            <p className="pb-3 text-sm text-muted">{t("Бүх бичиг баримт нь хамт устна. Нэвтрэх эрх (байгаа бол) устахгүй. Ажлаас гарсан бол устгахын оронд төлөвийг «Гарсан» болгохыг зөвлөж байна.")}</p>
+            <ActionForm action={deleteHrEmployee} confirm={t("{name}-ийн хувийн хэрэг, {n} бичиг баримтыг бүрмөсөн устгах уу?", { name: employee.fullName, n: docs.length })}>
               <input type="hidden" name="id" value={employee.id} />
               <SubmitButton variant="danger">Устгах</SubmitButton>
             </ActionForm>
@@ -125,11 +127,12 @@ export default async function EmployeeFolderPage({
 }
 
 async function WorkTab({ profileId, employeeId }: { profileId: string | null; employeeId: string }) {
+  const t = await getT();
   if (!profileId) {
     return (
       <EmptyState title="Ажлын мэдээлэл алга" description="Даалгавар, ажлын бүртгэл, файл нь нэвтрэх эрхтэй холбогддог. Энэ ажилтанд нэвтрэх эрх үүсгэвэл энд харагдана.">
         <Link href={`/admin/employees/${employeeId}?tab=login`} className={btn.outline}>
-          Нэвтрэх эрх үүсгэх
+          {t("Нэвтрэх эрх үүсгэх")}
         </Link>
       </EmptyState>
     );
@@ -146,25 +149,25 @@ async function WorkTab({ profileId, employeeId }: { profileId: string | null; em
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Card title={`Даалгавар · ${tasks.length}`}>
+      <Card title={`${t("Даалгавар")} · ${tasks.length}`}>
         {tasks.length === 0 ? (
-          <p className="text-sm text-faint">Оноогдсон даалгавар алга.</p>
+          <p className="text-sm text-faint">{t("Оноогдсон даалгавар алга.")}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
-            {tasks.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                <Link href={`/admin/tasks/${t.id}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-brand">
-                  {t.title}
+            {tasks.map((task) => (
+              <li key={task.id} className="flex items-center justify-between gap-2 py-2">
+                <Link href={`/admin/tasks/${task.id}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-brand">
+                  {task.title}
                 </Link>
-                <Badge tone={taskStatusTone[t.status]}>{taskStatusLabels[t.status]}</Badge>
+                <Badge tone={taskStatusTone[task.status]}>{taskStatusLabels[task.status]}</Badge>
               </li>
             ))}
           </ul>
         )}
       </Card>
-      <Card title={`Сүүлийн ажлын бүртгэл · ${logs.length}`}>
+      <Card title={`${t("Сүүлийн ажлын бүртгэл")} · ${logs.length}`}>
         {logs.length === 0 ? (
-          <p className="text-sm text-faint">Бүртгэл алга.</p>
+          <p className="text-sm text-faint">{t("Бүртгэл алга.")}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
             {logs.map((l) => (
@@ -173,16 +176,16 @@ async function WorkTab({ profileId, employeeId }: { profileId: string | null; em
                   {l.title}
                 </Link>
                 <span className="shrink-0 text-xs text-muted">
-                  {fmtDate(l.log_date)} · {fmtHours(Number(l.hours))}
+                  {fmtDate(l.log_date)} · {fmtHours(Number(l.hours), t("ц"))}
                 </span>
               </li>
             ))}
           </ul>
         )}
       </Card>
-      <Card title={`Оруулсан файл · ${files.length}`}>
+      <Card title={`${t("Оруулсан файл")} · ${files.length}`}>
         {files.length === 0 ? (
-          <p className="text-sm text-faint">Файл алга.</p>
+          <p className="text-sm text-faint">{t("Файл алга.")}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft">
             {files.map((f) => (
@@ -203,11 +206,12 @@ async function WorkTab({ profileId, employeeId }: { profileId: string | null; em
 }
 
 async function LoginTab({ profileId, employeeId, meId, email }: { profileId: string | null; employeeId: string; meId: string; email: string | null }) {
+  const t = await getT();
   if (!profileId) {
     return (
       <Card title="Нэвтрэх эрх үүсгэх" className="max-w-[560px]">
         <p className="pb-4 text-sm text-muted">
-          Ажилтан системд нэвтэрч ажлын бүртгэл хөтлөх, даалгавар авах, өөрийн хувийн хэргийг (зөвхөн унших) харах боломжтой болно.
+          {t("Ажилтан системд нэвтэрч ажлын бүртгэл хөтлөх, даалгавар авах, өөрийн хувийн хэргийг (зөвхөн унших) харах боломжтой болно.")}
         </p>
         <ActionForm action={createLoginForEmployee} resetOnSuccess className="flex flex-col gap-3.5">
           <input type="hidden" name="id" value={employeeId} />
@@ -221,7 +225,7 @@ async function LoginTab({ profileId, employeeId, meId, email }: { profileId: str
             <ASelect name="role" defaultValue="employee">
               {(Object.keys(roleLabels) as Role[]).map((r) => (
                 <option key={r} value={r}>
-                  {roleLabels[r]}
+                  {t(roleLabels[r])}
                 </option>
               ))}
             </ASelect>
@@ -240,8 +244,8 @@ async function LoginTab({ profileId, employeeId, meId, email }: { profileId: str
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Card title="Нэвтрэх эрх" actions={person.isActive ? <Badge tone="green">Идэвхтэй</Badge> : <Badge>Идэвхгүй</Badge>}>
-        <p className="text-sm text-muted">Нэвтрэх нэр</p>
+      <Card title="Нэвтрэх эрх" actions={person.isActive ? <Badge tone="green">{t("Идэвхтэй")}</Badge> : <Badge>{t("Идэвхгүй")}</Badge>}>
+        <p className="text-sm text-muted">{t("Нэвтрэх нэр")}</p>
         <p className="pb-4 font-semibold text-ink">{person.email}</p>
         <ActionForm action={setLoginRole} className="flex flex-col gap-3">
           <input type="hidden" name="profile_id" value={person.id} />
@@ -250,7 +254,7 @@ async function LoginTab({ profileId, employeeId, meId, email }: { profileId: str
             <ASelect name="role" defaultValue={person.role} disabled={self}>
               {(Object.keys(roleLabels) as Role[]).map((r) => (
                 <option key={r} value={r}>
-                  {roleLabels[r]}
+                  {t(roleLabels[r])}
                 </option>
               ))}
             </ASelect>
@@ -260,11 +264,11 @@ async function LoginTab({ profileId, employeeId, meId, email }: { profileId: str
       </Card>
 
       <Card title="Төлөв">
-        <p className="pb-3 text-sm text-muted">Идэвхгүй ажилтан нэвтэрч чадахгүй, мэдээлэл нь устахгүй.</p>
+        <p className="pb-3 text-sm text-muted">{t("Идэвхгүй ажилтан нэвтэрч чадахгүй, мэдээлэл нь устахгүй.")}</p>
         {self ? (
-          <p className="text-sm text-faint">Өөрийгөө идэвхгүй болгох боломжгүй.</p>
+          <p className="text-sm text-faint">{t("Өөрийгөө идэвхгүй болгох боломжгүй.")}</p>
         ) : (
-          <ActionForm action={setEmployeeActive} confirm={person.isActive ? `${person.fullName}-г идэвхгүй болгох уу?` : undefined}>
+          <ActionForm action={setEmployeeActive} confirm={person.isActive ? t("{name}-г идэвхгүй болгох уу?", { name: person.fullName }) : undefined}>
             <input type="hidden" name="id" value={person.id} />
             <input type="hidden" name="active" value={person.isActive ? "false" : "true"} />
             <SubmitButton variant={person.isActive ? "danger" : "primary"}>{person.isActive ? "Идэвхгүй болгох" : "Идэвхжүүлэх"}</SubmitButton>

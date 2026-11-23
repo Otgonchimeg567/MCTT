@@ -1,5 +1,7 @@
-import { products as copy } from "@/lib/content";
+import { products as copyMn } from "@/lib/content";
 import type { Product } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/core";
 import { Container } from "@/components/layout/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Button } from "@/components/ui/Button";
@@ -9,19 +11,21 @@ import { StatProgress } from "@/components/cards/preview/StatProgress";
 import { InfoRows } from "@/components/cards/preview/InfoRows";
 import { requestHref } from "@/lib/request";
 
-function GradePreview({ product }: { product: Product }) {
+function GradePreview({ product, t }: { product: Product; t: T }) {
   return (
     <PreviewPanel label={product.grade}>
       <StatProgress value={product.purityLabel} unit="CaF₂" percent={product.purityPercent} />
       <div className="pt-4">
-        <InfoRows rows={[{ label: "Хэрэглээ", value: product.usage }]} />
+        <InfoRows rows={[{ label: t("Хэрэглээ"), value: t(product.usage) }]} />
       </div>
     </PreviewPanel>
   );
 }
 
-/** Product cards come from the database (see lib/server/products.ts). */
-export function ProductsSection({ products }: { products: Product[] }) {
+/** Product cards come from the database (see lib/server/products.ts); their Mongolian text is looked up in the dictionary. */
+export async function ProductsSection({ products }: { products: Product[] }) {
+  const t = await getT();
+  const copy = t.obj(copyMn);
   return (
     <section id="products" className="scroll-mt-6 border-t border-line py-16 sm:py-24">
       <Container>
@@ -31,29 +35,29 @@ export function ProductsSection({ products }: { products: Product[] }) {
           {products.map((product) => (
             <FeatureCard
               key={product.id}
-              title={product.name}
-              description={product.description}
+              title={t(product.name)}
+              description={t(product.description)}
               // Opens the request form with this grade already chosen (connects card → request).
-              action={{ label: "Үнийн санал", href: requestHref(product.id) }}
+              action={{ label: t("Үнийн санал"), href: requestHref(product.id) }}
               previewTone={product.highlighted ? "dark" : "light"}
-              badge={product.highlighted ? "Онцлох" : undefined}
+              badge={product.highlighted ? t("Онцлох") : undefined}
               actionVariant={product.highlighted ? "primary" : "outline"}
-              preview={<GradePreview product={product} />}
+              preview={<GradePreview product={product} t={t} />}
               featured={product.highlighted}
             />
           ))}
 
           <FeatureCard
             variant="action"
-            title="Худалдан авах хүсэлт"
-            description="Монгол, англи, хятад хэлээр хүсэлтээ илгээх боломжтой."
-            action={{ label: "Хүсэлт илгээх", href: "#request" }}
+            title={t("Худалдан авах хүсэлт")}
+            description={t("Монгол, англи, хятад хэлээр хүсэлтээ илгээх боломжтой.")}
+            action={{ label: t("Хүсэлт илгээх"), href: "#request" }}
             preview={
-              <PreviewPanel label="ХҮСЭЛТ">
+              <PreviewPanel label={t("ХҮСЭЛТ")}>
                 <InfoRows rows={copy.requestRows} spaced />
                 <div className="pt-3.5">
                   <Button href="#request" tabIndex={-1} aria-hidden>
-                    Илгээх
+                    {t("Илгээх")}
                   </Button>
                 </div>
               </PreviewPanel>
